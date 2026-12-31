@@ -4,6 +4,8 @@
 
 EVO is designed to minimize end-to-end software development time for language models, not merely source length. The language changes in response to token counts, executable correctness, generation reliability and runtime measurements.
 
+[Token counts and potential electricity savings](ENERGY.md) compares EVO and Python across six suites and explains how to measure energy per correct solution.
+
 ## Run on Windows, Linux or macOS
 
 Requirements: Python 3.10+; no dependency for the language itself.
