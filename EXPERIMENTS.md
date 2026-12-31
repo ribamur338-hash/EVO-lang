@@ -127,3 +127,19 @@ The included benchmark is a first controlled test of six small complete programs
   vs 178 compact JSON tokens on either encoding; no model repair trials yet.
 - Literal short-circuit folding eliminates unselected code in the emitted
   expression but does not reduce source-token counts or establish speed gains.
+
+
+## Adopted in 0.12
+
+- Module-aware static diagnostics are derived from the dependency graph,
+  preserving optional dynamic semantics. Do not assume complete type inference.
+- Repair candidates are deliberately narrow: one unique one-edit-away
+  exported dot member. Reparse and relint, refuse ambiguous edits and
+  candidates that expose new errors; preview by default. A clean lint
+  cannot establish user intent.
+- Maintain the AI-oriented language comparison as a reproducible lexical
+  corpus, not an external-runtime or model-generation benchmark. See
+  benchmark_agents.py and its source references. Next expand shared executable
+  tests under provisioned, version-pinned external runtimes.
+- Feedback lengths are separate from actual provider generation and repair
+  usage; no AI repair-cost claim from static repair tests.

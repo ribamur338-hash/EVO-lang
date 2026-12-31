@@ -1,0 +1,3 @@
+# Intentional typo for the fix command demonstration.
+import pricing as p
+print p.ttoal(12,3)

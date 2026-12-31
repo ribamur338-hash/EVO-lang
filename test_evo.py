@@ -469,4 +469,71 @@ class Tests(unittest.TestCase):
         generated=evo.transpile(source)
         self.assertNotIn('1 / 0',generated)
         self.assertEqual(run('calls=[]\nfn f():\n    calls.append(1)\n    return 3\nprint true?f():f()\nprint calls'), '3\n[1]\n')
+    def test_cross_module_types(self):
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d);main=root/'main.evo'
+            (root/'base.evo').write_text('fn int twice(int x)=>x*2\nrate=2\n_private=4')
+            (root/'middle.evo').write_text('import base as b\nfn int calc(int x)=>b.twice(x)\nfn str bad()=>b.twice(1)')
+            source='import middle as m\nimport base as b\nfn int take(int x)=>x\nprint m.calc("bad")\nprint m.calc()\nprint b["twice"](false)\nprint take(b.rate)\nprint b._private'
+            errors=evo.lint_source(source,main)
+            self.assertEqual([(x['line'],x['code']) for x in errors if x['file']==str(main)],[(4,'E101'),(5,'E102'),(6,'E101'),(8,'E106')])
+            self.assertEqual([(x['line'],x['code']) for x in errors if x['file']=='middle.evo'],[(3,'E103')])
+            # A stable module alias is visible inside a function; a rebinding
+            # or local shadow prevents that speculative global inference.
+            for src in ('import base as b\nfn f(b)=>b.twice("bad")',
+                        'import base as b\nfn f()=>b.twice("bad")\nb=1',
+                        'import base as b\nfn f():\n    b=1\n    return b.twice("bad")'):
+                self.assertEqual(evo.lint_source(src,main),[])
+            self.assertEqual(evo.lint_source('import base as b\nfn f()=>b.twice("bad")',main)[0]['code'],'E101')
+    def test_module_repair_preview_apply(self):
+        import json
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d);main=root/'main.evo'
+            (root/'lib.evo').write_text('fn int total(int x)=>x*2')
+            before=b'\xef\xbb\xbfimport lib as p\r\nprint p.ttoal(3) # p.ttoal\r\nprint "p.ttoal"\r\n'
+            main.write_bytes(before)
+            report=self.module_command(root,'lint','--json')
+            issue=json.loads(report.stdout)[0]
+            self.assertEqual(issue['code'],'E106')
+            self.assertEqual(issue['edit'],{'receiver':'p','old':'ttoal','new':'total'})
+            preview=self.module_command(root,'fix')
+            self.assertEqual(preview.returncode,0,preview.stderr)
+            self.assertIn('print p.total(3) # p.ttoal',preview.stdout)
+            self.assertEqual(main.read_bytes(),before)
+            applied=self.module_command(root,'fix','--apply')
+            self.assertEqual(applied.returncode,0,applied.stderr)
+            self.assertEqual(main.read_bytes(),before.replace(b'print p.ttoal(3)',b'print p.total(3)'))
+            self.assertEqual(self.module_command(root,'run').stdout,'6\np.ttoal\n')
+            self.assertEqual(self.module_command(root,'lint').returncode,0)
+    def test_repair_rejects_ambiguous_or_new_errors(self):
+        import evo_repair
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d);main=root/'main.evo'
+            (root/'lib.evo').write_text('fn int total(int x)=>x*2\nfn int teat(int x)=>x\nfn int tent(int x)=>x\nfn int sum(int x)=>x')
+            for source in ('import lib as p\nprint p.ttoal("bad")',
+                           'import lib as p\nprint p.text(2)',
+                           'import lib as p\nprint p.ttoal(2),p.ttoal(3)',
+                           'import lib as p\nprint p["ttoal"](2)',
+                           'import lib as p\nprint p.sums(2)'):
+                with self.subTest(source=source):
+                    result=evo_repair.plan(source,main)
+                    self.assertEqual(result['source'],source)
+                    self.assertFalse(result['accepted'])
+                    self.assertTrue(result['remaining'])
+            # Dependency repairs require explicit selection of that file.
+            (root/'middle.evo').write_text('import lib as p\nprint p.ttoal(1)')
+            source='import middle'
+            self.assertFalse(evo_repair.plan(source,main)['accepted'])
+    def test_repair_multiple_lines_and_no_execution(self):
+        import evo_repair
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d);main=root/'main.evo'
+            (root/'lib.evo').write_text('fn int total(int x)=>x*2\nprint "not executed"')
+            source='import lib as p\nprint p.totla(1)\nprint p.totl(2)'
+            with contextlib.redirect_stdout(io.StringIO()) as out:
+                result=evo_repair.plan(source,main)
+            self.assertEqual(out.getvalue(),'')
+            self.assertEqual(len(result['accepted']),2)
+            self.assertEqual(result['remaining'],[])
+            self.assertEqual(result['source'],'import lib as p\nprint p.total(1)\nprint p.total(2)')
 if __name__=="__main__":unittest.main()

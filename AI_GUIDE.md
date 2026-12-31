@@ -1,4 +1,4 @@
-# EVO 0.11 — coding-agent language guide
+# EVO 0.12 — coding-agent language guide
 
 ## Contract
 
@@ -204,8 +204,11 @@ Run `python evo.py lint file.evo` before execution. The optional `--json`
 flag returns an array of diagnostics with file, line, code and message (for
 syntactically valid input); nonzero exit means diagnostics or syntax errors.
 Plain output is more token-efficient for agents. The linter does not execute
-the program or its imported modules. It checks each dependency as a separate
-file, without resolving cross-module signatures.
+the program or its imported modules. It resolves known exported signatures
+and values through local imports, including alias and constant bracket access.
+Within named functions it only uses previously known module alias facts when
+the alias has a single syntactic binding and is not shadowed. It does not infer
+arbitrary dynamic attributes or general cross-module state.
 
 | Code | Static diagnostic |
 |---|---|
@@ -214,15 +217,40 @@ file, without resolving cross-module signatures.
 | E103 | Incompatible explicit or straight-line implicit return |
 | E104 | Known default value incompatible with a declared parameter |
 | E105 | Addition of known incompatible built-in types |
+| E106 | Module member is not a public export |
 
 Analysis tracks literals, simple assignments, some arithmetic/comparisons and
 direct named functions/signatures along straight-line statements. It clears
 facts after uncertain control flow, and does not analyze callback bodies,
-conditional branches, short-circuit RHS or general imported member calls.
+conditional branches, short-circuit RHS or unknown/dynamic member calls.
 Dynamic values are not errors. Lint has limited coverage and is not a proof
 of correctness, so run tests. Use `check` for syntax only. Runtime enforcement
 is independent of lint. Literal boolean ternaries and left-hand boolean
 logic may be folded before execution; unselected branches are still parsed.
+
+## Assisted repairs (0.12)
+
+Use `python evo.py lint file.evo --hints` for concise guidance with each
+diagnostic. `--json` includes a hint and optional candidate edit
+(receiver, old, new) for module-member spelling errors. Do not treat an
+edit suggestion as proof of the intended behavior.
+
+    python evo.py fix file.evo
+    python evo.py fix file.evo --apply
+
+The first command only previews a diff. The second explicitly writes the
+entry file, preserving line endings, UTF-8 BOM and file mode. The planner
+only considers a unique public export one edit (insertion, deletion,
+substitution or adjacent transposition) away from an unknown dot member.
+It matches exact lexer tokens on the original line, excludes comments and
+strings, refuses multiple matching occurrences, and rejects a replacement
+that creates new diagnostics or does not eliminate the target issue.
+It refuses bracket edits and names intercepted by collection syntax.
+Dependencies must be selected independently. A zero exit status means
+the proposed/resulting source has no detected static diagnostics; it does
+not attest to runtime correctness. Syntax errors or unresolved diagnostics
+return nonzero. No candidate code executes during lint or fix. Preview
+and test before applying; only run trusted source.
 
 ## Collections: implicit item expressions
 

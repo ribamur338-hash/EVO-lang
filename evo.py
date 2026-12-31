@@ -1,4 +1,4 @@
-"""EVO 0.11 experimental: lexer, parser, Python transpiler and run/check CLI."""
+"""EVO 0.12 experimental: lexer, parser, Python transpiler and run/check CLI."""
 import argparse
 import ast
 import keyword
@@ -381,14 +381,16 @@ def _prepare(src,filename=None,*,lint=False):
     compiler=Compiler(src)
     code=compiler.compile()
     if lint:
-        from evo_lint import analyze
-        compiler.diagnostics.extend(analyze(code,compiler.source_lines,filename or "<EVO>"))
-    if not compiler.imports:return compiler,code
+        from evo_lint import analyze,analyze_module
+    if not compiler.imports:
+        if lint:compiler.diagnostics.extend(analyze(code,compiler.source_lines,filename or "<EVO>"))
+        return compiler,code
     if not filename or str(filename).startswith("<"):
         raise EvoSyntax("Local imports require a source file path.")
     rootfile=Path(filename).resolve()
     root=rootfile.parent
     graph={}
+    facts={}
     visiting=[]
     def visit(name,line):
         path=(root/(name+".evo")).resolve()
@@ -403,8 +405,11 @@ def _prepare(src,filename=None,*,lint=False):
         try:
             module=Compiler(text)
             generated=module.compile()
-            if lint:compiler.diagnostics.extend(analyze(generated,module.source_lines,name+".evo"))
             for dep,dep_line in module.imports:visit(dep,dep_line)
+            if lint:
+                diagnostics,fact=analyze_module(generated,module.source_lines,name+".evo",facts,module.exports)
+                compiler.diagnostics.extend(diagnostics)
+                facts[name]=fact
         except EvoSyntax as exc:
             raise EvoSyntax(f"{name}.evo: {exc}") from exc
         visiting.pop()
@@ -412,6 +417,7 @@ def _prepare(src,filename=None,*,lint=False):
         graph[name]=(generated.split("\n",2)[2],label,sorted(module.exports))
         compiler.module_lines[label]=module.source_lines
     for name,line in compiler.imports:visit(name,line)
+    if lint:compiler.diagnostics.extend(analyze(code,compiler.source_lines,filename or "<EVO>",facts))
     header1,header2,body=code.split("\n",2)
     bootstrap=f"_evo_import = _evo_module_loader({graph!r}, globals())"
     code=header1+"\n"+header2+"\n"+bootstrap+"\n"+body
@@ -481,13 +487,19 @@ def run_tests(src,filename="<EVO>"):
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
     sub=parser.add_subparsers(dest="command",required=True)
-    for name in ("run","check","compile","test","lint"):
+    for name in ("run","check","compile","test","lint","fix"):
         p=sub.add_parser(name);p.add_argument("file",type=Path)
         if name=="compile":p.add_argument("-o","--output",type=Path)
-        if name=="lint":p.add_argument("--json",action="store_true")
+        if name=="lint":
+            p.add_argument("--json",action="store_true")
+            p.add_argument("--hints",action="store_true")
+        if name=="fix":p.add_argument("--apply",action="store_true")
     args=parser.parse_args()
     try:
         src=args.file.read_text(encoding="utf-8-sig")
+        if args.command=="fix":
+            from evo_repair import cli
+            return cli(args.file,args.apply)
         if args.command=="run":run(src,str(args.file))
         elif args.command=="check":transpile(src,str(args.file));print("Valid EVO syntax")
         elif args.command=="test":return run_tests(src,str(args.file))
@@ -495,7 +507,9 @@ def main():
             diagnostics=lint_source(src,str(args.file))
             if args.json:print(_cli_json.dumps(diagnostics,ensure_ascii=False,separators=(",",":")))
             elif diagnostics:
-                for d in diagnostics:print(f"{d['file']}:{d['line']} {d['code']}: {d['message']}")
+                for d in diagnostics:
+                    hint=f" | {d['hint']}" if args.hints else ""
+                    print(f"{d['file']}:{d['line']} {d['code']}: {d['message']}{hint}")
             else:print("No static diagnostics")
             return int(bool(diagnostics))
         else:
