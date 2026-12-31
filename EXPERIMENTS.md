@@ -92,3 +92,21 @@ The included benchmark is a first controlled test of six small complete programs
 - Eight complete cases (five mutation, three multi-file) validated on three
   runtimes. See benchmark_modules.py. Package resolution, typed module
   interfaces, and held-out AI evaluation remain future work.
+
+
+## Adopted in 0.10
+
+- Anonymous arrow expressions: `x=>x*2` and `(a,x)=>a+x` cost five tokens
+  with both encodings, matching Python lambda and saving one token compared
+  with hypothetical `fn(...)` syntax. Reuse the existing => token.
+- Defaults: `fn f(x,n=1)=>x+n` ties the colon candidate at nine tokens;
+  keep familiar equals and Python-style definition-time semantics.
+- `fold(xs,0,(a,x)=>a+x)` ties method and reduce candidates (11 tokens);
+  choose explicit initial-argument order and an ordinary function to avoid
+  overloading implicit-item collection methods. `chunks(xs,3)` saves one
+  token versus `xs.chunks(3)` and ties singular chunk. `partition` ties
+  method and split candidates; choose the less ambiguous name. Clamp saves
+  one cl100k token in the isolated expression and ties o200k. These are lexical
+  candidates, not executable alternative syntaxes.
+- Twelve complete programs across three runtimes passed. Results measure
+  source tokens for these examples, not model generation or runtime speed.

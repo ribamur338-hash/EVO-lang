@@ -1,4 +1,4 @@
-"""EVO 0.9 experimental: lexer, parser, Python transpiler and run/check CLI."""
+"""EVO 0.10 experimental: lexer, parser, Python transpiler and run/check CLI."""
 import argparse
 import ast
 import keyword
@@ -54,6 +54,19 @@ class Expr:
             self.need(",")
             if self.accept(end):return a
     def expr(self, minp=0, stop=()):
+        # Arrow functions bind less tightly than other expressions. Parenthesize
+        # a function when using it as an operand or calling it immediately.
+        if minp==0:
+            end=None
+            if self.peek()=="(":
+                end=closing_paren(self.t,self.i,self.line)
+            elif self.i+1<len(self.t) and self.t[self.i+1]=="=>":
+                end=self.i
+            if end is not None and end+1<len(self.t) and self.t[end+1]=="=>":
+                raw=self.t[self.i+1:end] if self.peek()=="(" else [self.peek()]
+                params=parameters(raw,self.line,defaults=False)
+                self.i=end+2
+                return f"(lambda {', '.join(params)}: {self.expr(stop=stop)})"
         tok=self.take()
         if tok in ("-","+","not","!"):
             op="not " if tok in ("not","!") else tok
@@ -165,6 +178,32 @@ def split_top(tokens, sep):
         elif depth==0 and t==sep:out.append(tokens[start:i]);start=i+1
     out.append(tokens[start:]);return out
 
+def closing_paren(tokens,start,line):
+    depth=0
+    for i in range(start,len(tokens)):
+        if tokens[i]=="(":depth+=1
+        elif tokens[i]==")":
+            depth-=1
+            if depth==0:return i
+    raise EvoSyntax(f"Line {line}: missing )")
+
+def parameters(tokens,line,*,defaults):
+    if not tokens:return []
+    names=set();params=[];optional=False
+    for part in split_top(tokens,","):
+        if not part:raise EvoSyntax(f"Line {line}: empty parameter")
+        name=identifier(part[0],line)
+        if name in names:raise EvoSyntax(f"Line {line}: duplicate parameters")
+        names.add(name)
+        if len(part)==1:
+            if optional:raise EvoSyntax(f"Line {line}: required parameter after default")
+            params.append(name)
+        elif defaults and len(part)>2 and part[1]=="=":
+            optional=True
+            params.append(f"{name}={expression(part[2:],line)}")
+        else:raise EvoSyntax(f"Line {line}: invalid parameter")
+    return params
+
 ASSIGNMENTS={"=","+=","-=","*=","/=","++","--"}
 
 def assignment_statement(tokens,line):
@@ -216,10 +255,8 @@ class Compiler:
                 if len(t)<5 or t[2]!="(":raise EvoSyntax(f"Line {n}: invalid function")
                 name=identifier(t[1],n)
                 if depth==0 and not name.startswith("_"):self.exports.add(name)
-                try:j=t.index(")",3)
-                except ValueError:raise EvoSyntax(f"Line {n}: missing )")
-                params=[] if j==3 else [identifier(x[0],n) if len(x)==1 else self.bad(n,"invalid parameter") for x in split_top(t[3:j],",")]
-                if len(set(params))!=len(params):raise EvoSyntax(f"Line {n}: duplicate parameters")
+                j=closing_paren(t,2,n)
+                params=parameters(t[3:j],n,defaults=True)
                 self.emit(depth,f"def {name}({', '.join(params)}):")
                 rest=t[j+1:]
                 if rest==[":"]:self.suite(depth+1,indent)

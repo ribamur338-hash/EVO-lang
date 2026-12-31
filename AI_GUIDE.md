@@ -1,4 +1,4 @@
-# EVO 0.9 — coding-agent language guide
+# EVO 0.10 — coding-agent language guide
 
 ## Contract
 
@@ -149,9 +149,18 @@ fn abs_value(x):
         return -x
     return x
 print add(2,3)
+fn scale(n=2)=>x=>x*n
+double=scale()
+print double(5)
+fn apply(f,x)=>f(x)
+print apply(x=>x+1,4)
 ```
 
-Function declarations support positional parameter names and a single expression after `=>`, or an indented statement suite with return. No default parameters, keyword arguments, annotations or forward declarations. Names use Python-style lexical scopes; no explicit global/nonlocal declarations. Names can be reassigned like Python. No static typing or const semantics yet. Avoid shadowing standard library names.
+Function declarations support positional parameter names, trailing defaults and a single expression after `=>`, or an indented statement suite with return. Defaults are evaluated once, left to right, at definition time; mutable defaults are shared between invocations. Prefer immutable defaults, or use null and allocate a new list/map in the body. Required parameters cannot follow optional ones. No keyword arguments, annotations or forward declarations.
+
+Anonymous expression functions use `x=>expression` for one parameter, `(x,y)=>expression` for multiple and `()=>expression` for none. Their parameters have no defaults. Functions are first-class values: store them, pass them, return them, or call them. Arrow bodies extend through the expression until a delimiter; parenthesize functions when calling immediately (e.g. `(x=>x+1)(4)`) or using as operands or conditional branches. Closures have Python-style lexical scope and late binding of captured names. There are no explicit global/nonlocal declarations. Avoid shadowing standard library names or creating closures over implicit `it` when you intend to capture each separate item; use named parameters instead.
+
+Existing implicit-item methods do NOT automatically invoke function values: use `xs.map(f(it))` rather than `xs.map(f)` to transform with a callback. No static typing or const semantics yet.
 
 ## Collections: implicit item expressions
 
@@ -213,7 +222,19 @@ Regex uses Python regular-expression syntax and Unicode behavior. `~` has compar
 
 CSV delimiter defaults to comma. Header names must be nonempty and unique; each record must have exactly the declared number of fields. Quoted commas, doubled quotes, and embedded newlines are supported. Blank physical records are ignored; empty files and header-only files return []. Every parsed cell is a string, including empty cells (use int/float conversion explicitly). `csv.stringify` and `csv.write` accept an optional list of column names (otherwise use first row's key order), followed by an optional delimiter; use null for inferred columns with a custom delimiter. Every row must have exactly these keys. Strings are preserved, finite numbers are converted to text, booleans become true/false, and null becomes an empty cell. CSV is not a typed serialization format. Empty rows without columns produce an empty string. Output uses CRLF line endings; files are overwritten only after successful validation. Malformed CSV and mismatched row widths raise runtime errors. CSV output is raw data, not sanitized for spreadsheet formulas.
 
-## Standard utilities
+## Standard utilities (0.10)
+
+| EVO | Meaning |
+|---|---|
+| `fold(xs,0,(a,x)=>a+x)` | Left fold with explicit initial value; callback receives accumulator and current item |
+| `chunks(xs,3)` | A new list of consecutive lists of up to 3 items |
+| `partition(xs,x=>x>0)` | Two lists: matching items, then nonmatching items |
+| `clamp(x,0,10)` | Constrain a numeric value to inclusive bounds |
+
+Fold and partition require callable arguments, consume an ordinary iterable in order, and invoke the callback exactly once per visited item. Fold returns the initial value unchanged on empty input; partition returns [[],[]]. Callback exceptions propagate. Chunks accepts ordinary iterables and a strictly positive integer size (not bool); creates new shallow lists, includes the final short group, and returns [] on empty input. Clamp requires finite integers/floats, not booleans, with lower bound <= upper bound; it returns an input or bound without rounding. These utilities do not themselves mutate inputs. Use only these canonical names.
+
+### Existing standard utilities
+
 
 | Operation | Usage |
 |---|---|
@@ -231,7 +252,7 @@ The runtime currently relies on ordinary Python types and built-in functions. To
 
 ## Explicitly not supported
 
-Do not emit `const` declarations, ambiguous BASIC equality with `=`, class declarations, explicit lambda syntax, function type annotations, f-strings, general comprehensions, async/await, typed catches, arbitrary Python imports, package imports, field assignment, or slice assignment. No source-level GUI, HTTP server or database API. These are future design candidates.
+Do not emit `const` declarations, ambiguous BASIC equality with `=`, class declarations, Python `lambda` spelling, function type annotations, f-strings, general comprehensions, async/await, typed catches, arbitrary Python imports, package imports, field assignment, or slice assignment. No keyword arguments, anonymous function blocks, defaults on anonymous arrows, source-level GUI, HTTP server or database API. These are future design candidates.
 
 ## Agent validation loop
 

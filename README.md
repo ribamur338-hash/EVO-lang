@@ -1,6 +1,6 @@
 # EVO — experimental AI-first programming language
 
-**Milestone 0.9 (local modules and indexed writes).**
+**Milestone 0.10 (higher-order functions and standard utilities).**
 
 EVO is designed to minimize end-to-end software development time for language models, not merely source length. The language changes in response to token counts, executable correctness, generation reliability and runtime measurements.
 
@@ -21,6 +21,14 @@ Extract this archive, then open a terminal in its root:
 The last command needs `tiktoken` (install using `python -m pip install tiktoken`). It creates `evo_full_program_results.json`. Without it, `python benchmark.py` measures characters, output equality and local runtime instead.
 
 **Trust boundary:** EVO executes transpiled Python in the current process or as a standalone Python file. It is not a secure sandbox. Run only trusted source code. Generated programs have ordinary user-level filesystem privileges.
+
+## Changes in 0.10
+
+- Added expression-only anonymous functions `x=>x*2`, `(a,b)=>a+b`, and `()=>42`, with lexical closures, first-class callbacks and immediate invocation when parenthesized.
+- Named functions support trailing positional defaults, e.g. `fn scale(n=2)=>x=>x*n`. Defaults evaluate once at definition time; mutable defaults are shared between calls, as in Python.
+- Added four dependency-free standard utilities: `fold(values,initial,fn)`, `chunks(values,size)`, `partition(values,fn)`, and `clamp(value,low,high)`. Existing implicit-item collection expressions still use `it`.
+- Run `python evo.py run examples/functions.evo` and `python evo.py test native_tests/functions.evo`. Use `python benchmark_functions.py` with tiktoken and Node.js for the verified source-token comparison. All 36 executions matched. Function totals o200k_base/cl100k_base: EVO 70/70, Python 75/75, JavaScript 77/77. Utility totals: EVO 129/129, Python 214/215, JavaScript 220/220. Complete source includes imports and output code; the small shared-domain research corpus is not a general language or AI-generation benchmark.
+- Added two offline evaluation pilot tasks for the new collection primitives. No independent model-generation experiment has been run.
 
 ## Changes in 0.9
 

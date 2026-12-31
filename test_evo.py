@@ -386,4 +386,37 @@ class Tests(unittest.TestCase):
             self.assertIn('top level',self.module_command(root,'check').stderr)
     def test_math_alias(self):
         self.assertEqual(run('import math as m\nprint m.sqrt(9)'), '3.0\n')
+    def test_arrow_functions(self):
+        self.assertEqual(run('fn apply(f,x)=>f(x)\nprint apply(x=>x*2,3)\nf=(a,b)=>a-b\nprint f(8,3)\ng=()=>7\nprint g()\nprint (x=>x+1)(5)'), '6\n5\n7\n6\n')
+        self.assertEqual(run('fn maker(n)=>x=>x+n\nf=maker(3)\nprint f(4)\nprint [1,2].map(f(it))\nprint (x=>x>0?1:0)(-2)\nprint (x=>y=>x*y)(3)(4)'), '7\n[4, 5]\n0\n12\n')
+        self.assertEqual(run('fs=[x=>x+1,x=>x*2]\nprint fs[0](5)\nprint fs[1](5)\nm={"f":x=>x+2}\nprint m["f"](3)'), '6\n10\n5\n')
+    def test_default_parameters(self):
+        self.assertEqual(run('fn f(a,b=abs(-3),c=2)=>a+b*c\nprint f(1)\nprint f(1,4)\nprint f(1,4,5)\nfn g(x=[1,2]):\n    return x.len\nprint g()'), '7\n9\n21\n2\n')
+        self.assertEqual(run('calls=[]\nfn make():\n    calls.append(1)\n    return 3\nfn f(x=make())=>x\nprint f()\nprint f(9)\nprint f()\nprint calls'), '3\n9\n3\n[1]\n')
+        self.assertEqual(run('fn apply(f=x=>x+1)=>f(5)\nprint apply()\nfn push(xs=[]):\n    xs.append(1)\n    return xs.len\nprint push()\nprint push()'), '6\n1\n2\n')
+        with self.assertRaises(TypeError):run('fn f(x=1)=>x\nf(1,2)')
+    def test_invalid_function_syntax(self):
+        for src in ('fn f(a=1,b)=>a','fn f(a,a=2)=>a','fn f(a=)=>a','fn f(a,,b)=>a','fn f(a=1+)=>a','x=(a,a)=>a','x=(a=1)=>a','x=it=>it','x=(1)=>1','x=a=>','x=1+a=>a','x=(a,b=>a'):
+            with self.subTest(src=src),self.assertRaises(evo.EvoSyntax):evo.transpile(src)
+    def test_fold_partition(self):
+        self.assertEqual(run('print fold(1..5,1,(a,x)=>a*x)\nprint fold([],9,(a,x)=>a+x)\nprint fold([1,2,3],0,(a,x)=>a-x)\nprint partition([1,2,3,4],x=>x%2==0)\nprint partition([],x=>true)'), '24\n9\n-6\n[[2, 4], [1, 3]]\n[[], []]\n')
+        self.assertEqual(run('calls=[]\nfn pred(x):\n    calls.append(x)\n    return x>0\nprint partition([1,-1,0],pred)\nprint calls'), '[[1], [-1, 0]]\n[1, -1, 0]\n')
+        for src in ('fold([],0,5)','partition([],null)','fold([1],0,(a,x)=>1/0)','partition([1],x=>1/0)'):
+            with self.subTest(src=src),self.assertRaises(Exception):run(src)
+    def test_chunks_clamp(self):
+        self.assertEqual(run('print chunks(0..5,2)\nprint chunks([],2)\nprint chunks("abc",2)\nprint chunks([1,2],8)\nprint [ -3,4,20 ].map(clamp(it,0,10))'), "[[0, 1], [2, 3], [4]]\n[]\n[['a', 'b'], ['c']]\n[[1, 2]]\n[0, 4, 10]\n")
+        for src in ('chunks([],0)','chunks([],-1)','chunks([],true)','chunks([],2.0)','clamp(0,3,2)','clamp(true,0,1)','clamp("x",0,1)','clamp(float("inf"),0,1)'):
+            with self.subTest(src=src),self.assertRaises(RuntimeError):run(src)
+    def test_function_standalone(self):
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d)
+            (root/'lib.evo').write_text('fn scale(n=2)=>x=>x*n')
+            (root/'main.evo').write_text('import lib\nprint fold([1,2,3].map(lib.scale()(it)),0,(a,x)=>a+x)')
+            output=root/'standalone.py'
+            result=self.module_command(root,'compile','-o',str(output))
+            self.assertEqual(result.returncode,0,result.stderr)
+            for path in root.glob('*.evo'):path.unlink()
+            result=subprocess.run([sys.executable,'-I',str(output)],cwd=root,capture_output=True,text=True)
+            self.assertEqual(result.returncode,0,result.stderr)
+            self.assertEqual(result.stdout,'12\n')
 if __name__=="__main__":unittest.main()

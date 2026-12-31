@@ -27,7 +27,8 @@ syntax belongs in EXPERIMENTS.md until implemented and tested.
 - Run `python benchmark_reliability.py` for error recovery and named tests;
   verify lazy evaluation, failure verdicts and original source lines.
 - Run `python benchmark_modules.py` for complete multi-file programs and indexed writes; count every source file and test dependency errors.
-- Run `python evo.py test native_tests/safe.evo` for native EVO checks.
+- Run `python benchmark_functions.py` for functions and standard utilities; compare complete programs and verify callback evaluation, default semantics and empty inputs.
+- Run `python evo.py test native_tests/safe.evo` and `python evo.py test native_tests/functions.evo` for native EVO checks.
 - See evaluation/README.md for the offline AI evaluation pilot; do not treat source token counts as provider usage.
 - Measure correctness, total generated tokens, repair attempts and runtime
   separately. Do not make broad performance claims from small samples.

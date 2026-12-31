@@ -19,4 +19,5 @@ jobs:
           python-version: ${{ matrix.python-version }}
       - run: python -m unittest -v
       - run: python evo.py test native_tests/safe.evo
+      - run: python evo.py test native_tests/functions.evo
       - run: python benchmark.py

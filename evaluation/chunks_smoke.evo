@@ -1,0 +1,1 @@
+fn solve(data)=>chunks(data[0],data[1])

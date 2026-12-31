@@ -1,6 +1,8 @@
 {
-  "positive_sum": {"prompt":"Implement solve(xs): return the sum of strictly positive integers.", "cases":[[[],0], [[-1,0,4,3],7], [[-8,-2],0], [[4,4,1],9]]},
-  "ordered_unique": {"prompt":"Implement solve(xs): remove duplicate strings, preserving first occurrence.", "cases":[[[],[]], [["b","a","b","c","a"],["b","a","c"]], [["",""],[""]], [["A","a"],["A","a"]]]},
-  "bump_stock": {"prompt":"Implement solve(stock): add one to every existing value and return the map, including the empty case.", "cases":[[{},{}], [{"a":0,"b":4},{"a":1,"b":5}], [{"x":-1},{"x":0}], [{"aa":9,"bb":10},{"aa":10,"bb":11}]]},
-  "safe_int": {"prompt":"Implement solve(s): convert a decimal integer string to an integer, or return 0 on invalid input.", "cases":[["42",42], ["-7",-7], ["bad",0], ["",0]]}
+  "positive_sum": {"prompt": "Implement solve(xs): return the sum of strictly positive integers.", "cases": [[[], 0], [[-1, 0, 4, 3], 7], [[-8, -2], 0], [[4, 4, 1], 9]]},
+  "ordered_unique": {"prompt": "Implement solve(xs): remove duplicate strings, preserving first occurrence.", "cases": [[[], []], [["b", "a", "b", "c", "a"], ["b", "a", "c"]], [["", ""], [""]], [["A", "a"], ["A", "a"]]]},
+  "bump_stock": {"prompt": "Implement solve(stock): add one to every existing value and return the map, including the empty case.", "cases": [[{}, {}], [{"a": 0, "b": 4}, {"a": 1, "b": 5}], [{"x": -1}, {"x": 0}], [{"aa": 9, "bb": 10}, {"aa": 10, "bb": 11}]]},
+  "safe_int": {"prompt": "Implement solve(s): convert a decimal integer string to an integer, or return 0 on invalid input.", "cases": [["42", 42], ["-7", -7], ["bad", 0], ["", 0]]},
+  "fold_digits": {"prompt": "Implement solve(xs): interpret a list of decimal digits as a base-10 nonnegative integer, with empty input returning zero.", "cases": [[[], 0], [[0, 1, 2], 12], [[9, 8, 7], 987], [[0, 0], 0]]},
+  "chunk_rows": {"prompt": "Implement solve(data): data is [xs,size] where size is a positive integer. Return consecutive chunks of xs, including the final short chunk if present.", "cases": [[[[], 2], []], [[[1, 2, 3], 2], [[1, 2], [3]]], [[[1, 2], 4], [[1, 2]]], [[[1, 2, 3, 4], 2], [[1, 2], [3, 4]]]]}
 }

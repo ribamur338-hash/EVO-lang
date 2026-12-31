@@ -1,0 +1,1 @@
+fn solve(xs)=>fold(xs,0,(a,x)=>a*10+x)

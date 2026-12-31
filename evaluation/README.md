@@ -1,6 +1,6 @@
 # AI evaluation pilot
 
-This is an offline evaluator, not an actual model benchmark. The four public
+This is an offline evaluator, not an actual model benchmark. The six public
 tasks in tasks.json are a smoke-test corpus, not held-out test data. Never
 execute untrusted generated code: subprocess timeouts do not provide isolation.
 

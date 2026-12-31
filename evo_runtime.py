@@ -118,6 +118,38 @@ def _evo_flat(values):
             result.append(value)
     return result
 
+# Standard collection utilities: eager, ordered results and explicit callbacks.
+def fold(values,initial,fn):
+    if not _evo_builtins.callable(fn):raise EvoError("fold requires a callable")
+    acc=initial
+    for value in values:acc=fn(acc,value)
+    return acc
+
+def chunks(values,size):
+    if _evo_builtins.type(size) is not _evo_builtins.int or size<=0:
+        raise EvoError("chunks size must be a positive integer")
+    result=[];batch=[]
+    for value in values:
+        batch.append(value)
+        if _evo_builtins.len(batch)==size:
+            result.append(batch);batch=[]
+    if batch:result.append(batch)
+    return result
+
+def partition(values,fn):
+    if not _evo_builtins.callable(fn):raise EvoError("partition requires a callable")
+    yes=[];no=[]
+    for value in values:(yes if fn(value) else no).append(value)
+    return [yes,no]
+
+def clamp(value,low,high):
+    for x in (value,low,high):
+        kind=_evo_builtins.type(x)
+        if kind not in (_evo_builtins.int,_evo_builtins.float) or not (kind is _evo_builtins.int or _evo_isfinite(x)):
+            raise EvoError("clamp requires finite numbers, not booleans")
+    if low>high:raise EvoError("clamp lower bound exceeds upper bound")
+    return low if value<low else high if value>high else value
+
 def _evo_number(value):
     kind=_evo_builtins.type(value)
     if kind not in (_evo_builtins.int,_evo_builtins.float) or (kind is _evo_builtins.float and not _evo_isfinite(value)):
