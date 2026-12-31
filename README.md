@@ -1,6 +1,6 @@
 # EVO — experimental AI-first programming language
 
-**Milestone 0.10 (higher-order functions and standard utilities).**
+**Milestone 0.11 (optional function contracts and static diagnostics).**
 
 EVO is designed to minimize end-to-end software development time for language models, not merely source length. The language changes in response to token counts, executable correctness, generation reliability and runtime measurements.
 
@@ -21,6 +21,13 @@ Extract this archive, then open a terminal in its root:
 The last command needs `tiktoken` (install using `python -m pip install tiktoken`). It creates `evo_full_program_results.json`. Without it, `python benchmark.py` measures characters, output equality and local runtime instead.
 
 **Trust boundary:** EVO executes transpiled Python in the current process or as a standalone Python file. It is not a secure sandbox. Run only trusted source code. Generated programs have ordinary user-level filesystem privileges.
+
+## Changes in 0.11
+
+- Optional prefix types on named function parameters and returns: `fn int add(int a,int b=2)=>a+b`. Runtime checks enforce these contracts on direct, indirect, imported and standalone calls. Untyped functions keep their existing behavior. Types are shallow; no typed variables or generics.
+- New nonexecuting `python evo.py lint file.evo` (or `--json`) uses conservative inference on straight-line code and reports original file/line with codes E101–E105. The syntax-only `check` command remains compatible. Lint is deliberately opt-in and not a full static type checker.
+- The compiler directly folds literal-boolean ternaries and left-hand literal-boolean logical operations, preserving short-circuit semantics and parsing the skipped branch. Python already optimizes some such cases; no runtime speedup is claimed.
+- Run `python evo.py test native_tests/types.evo` and `python benchmark_types.py`. All 30 runtime comparisons (including deliberate contract failures) and 10 lint cases matched. Source tokens o200k_base/cl100k_base: EVO 179/179, Python 332/336, JavaScript 321/309. Comparisons use explicit runtime guards and a common small-integer/string/list domain, not Python/TypeScript annotations alone. Six diagnostics use 100 tokens in plain format vs 178 in compact JSON with either encoding. Diagnostic length is not model repair-token usage.
 
 ## Changes in 0.10
 
@@ -97,10 +104,10 @@ The last command needs `tiktoken` (install using `python -m pip install tiktoken
 
 | Workstream | Implemented now | Still experimental |
 |---|---|---|
-| 0.1 Grammar and execution | Dedicated lexer, Pratt expression compiler, indentation-based statements, diagnostics, run/check CLI | Full formal grammar, static type checker, independent AST interpreter |
+| 0.1 Grammar and execution | Dedicated lexer, Pratt expression compiler, indentation-based statements, diagnostics, run/check/lint CLI and optional function contracts | Full formal grammar, comprehensive static type checker, independent AST interpreter |
 | 0.2 Standard library | Lists/maps, aggregation, text/JSON files, standard numeric functions, math | Networking, GUI, databases, concurrency, package system |
-| 0.3 Transpiler and optimization | Standalone Python output, half-open ranges, guarded fused aggregation | Native compiler, optimizer passes, source maps, performance guarantees |
-| 0.4 Comparisons | Eleven complete executable programs, paired Python references, forty-four test methods, optional token counts | Blind model evaluations, larger programs, hidden tests, other runtimes |
+| 0.3 Transpiler and optimization | Standalone Python output, half-open ranges, guarded fused aggregation, literal-boolean folding | Native compiler, broader optimizer passes, standalone source maps, performance guarantees |
+| 0.4 Comparisons | Fourteen complete executable programs, paired Python references, sixty test methods, optional token counts | Blind model evaluations, larger programs, hidden tests, other runtimes |
 
 ## First program
 
@@ -121,7 +128,8 @@ Output:
 ## Files
 
 - `evo.py`: compiler front end and command line.
-- `evo_runtime.py`: runtime helpers and UTF-8/JSON I/O.
+- `evo_runtime.py`: runtime helpers, function contracts and UTF-8/JSON I/O.
+- `evo_lint.py`: optional nonexecuting static analysis.
 - `AI_GUIDE.md`: English language specification intended for coding agents.
 - `EXPERIMENTS.md`: candidate-instruction design and validation protocol.
 - `examples/`: EVO and corresponding Python code plus fixture files.
@@ -134,6 +142,7 @@ Output:
 - `benchmark_matrix.py`: numeric array comparisons including NumPy.
 - `benchmark_text.py`: regular expression and CSV token comparisons.
 - `benchmark_reliability.py`: recovery and named-test token comparisons.
+- `benchmark_modules.py`, `benchmark_functions.py`, `benchmark_types.py`: modules, higher-order utilities and runtime contracts/static diagnostics.
 - `native_tests/`: example native EVO tests.
 - `AGENTS.md`: lightweight instructions for coding agents.
 - `LICENSE`: MIT license.

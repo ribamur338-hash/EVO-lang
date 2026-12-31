@@ -9,10 +9,48 @@ import math
 from fractions import Fraction as _evo_fraction
 from math import isfinite as _evo_isfinite
 import builtins as _evo_builtins
+import inspect as _evo_inspect
+import functools as _evo_functools
 
 class EvoError(RuntimeError): pass
 class EvoAssertion(EvoError): pass
 _evo_Exception=Exception
+
+def _evo_type_name(value):
+    kind=_evo_builtins.type(value)
+    names={_evo_builtins.int:"int",_evo_builtins.float:"float",_evo_builtins.str:"str",
+           _evo_builtins.bool:"bool",_evo_builtins.list:"list",_evo_builtins.dict:"map",
+           _evo_builtins.type(None):"null"}
+    return names.get(kind,"fn" if _evo_builtins.callable(value) else kind.__name__)
+
+def _evo_type_check(value,expected,context):
+    kind=_evo_builtins.type(value)
+    exact={"int":_evo_builtins.int,"float":_evo_builtins.float,"str":_evo_builtins.str,
+           "bool":_evo_builtins.bool,"list":_evo_builtins.list,"map":_evo_builtins.dict,
+           "null":_evo_builtins.type(None)}
+    if (expected=="any" or (expected in exact and kind is exact[expected])
+        or (expected=="num" and kind in (_evo_builtins.int,_evo_builtins.float))
+        or (expected=="fn" and _evo_builtins.callable(value))):
+        return
+    raise TypeError(f"{context}: expected {expected}, got {_evo_type_name(value)}")
+
+def _evo_typed(fn):
+    # Runtime checks cover direct, indirect, imported and standalone calls.
+    signature=_evo_inspect.signature(fn)
+    @_evo_functools.wraps(fn)
+    def checked(*args,**kwargs):
+        bound=signature.bind(*args,**kwargs)
+        bound.apply_defaults()
+        for name,value in bound.arguments.items():
+            kind=signature.parameters[name].annotation
+            if kind is not _evo_inspect.Parameter.empty:
+                _evo_type_check(value,kind,f"{fn.__name__} argument {name}")
+        result=fn(*args,**kwargs)
+        kind=signature.return_annotation
+        if kind is not _evo_inspect.Signature.empty:
+            _evo_type_check(result,kind,f"{fn.__name__} return")
+        return result
+    return checked
 
 def _evo_exception_text(exc):
     return _evo_builtins.str(exc)

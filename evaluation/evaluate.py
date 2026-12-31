@@ -9,11 +9,26 @@ from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1]
 TASKS=json.loads(Path(__file__).with_name("tasks.json").read_text())
 
-def evaluate(task,language,source,usage=None):
+def evaluate(task,language,source,usage=None,*,preflight=False):
     """Run each case in a fresh process. This is NOT a security sandbox."""
     import tiktoken
     src=Path(source).read_text(encoding="utf-8")
-    tokens={n:len(tiktoken.get_encoding(n).encode(src)) for n in ("o200k_base","cl100k_base")}
+    enc={n:tiktoken.get_encoding(n) for n in ("o200k_base","cl100k_base")}
+    def counts(text):return {n:len(e.encode(text)) for n,e in enc.items()}
+    tokens=counts(src)
+    lint=None
+    if preflight:
+        if language!="evo":raise ValueError("lint preflight is available for EVO only")
+        with tempfile.TemporaryDirectory() as d:
+            Path(d,"candidate.evo").write_text(src,encoding="utf-8")
+            start=time.perf_counter()
+            try:
+                p=subprocess.run([sys.executable,str(ROOT/"evo.py"),"lint","candidate.evo"],cwd=d,capture_output=True,text=True,timeout=5)
+                feedback=p.stdout+p.stderr
+                lint=dict(exit_code=p.returncode,feedback=feedback,feedback_tokens=counts(feedback))
+            except subprocess.TimeoutExpired:
+                lint=dict(exit_code=None,feedback="timeout",feedback_tokens=counts("timeout"))
+            lint["elapsed_seconds"]=time.perf_counter()-start
     if usage is not None:
         required={"generation_input_tokens","generation_output_tokens","repair_input_tokens","repair_output_tokens","repair_attempts"}
         if set(usage)!=required or any(type(v)is not int or v<0 for v in usage.values()):
@@ -41,7 +56,7 @@ def evaluate(task,language,source,usage=None):
             except subprocess.TimeoutExpired:result=dict(correct=False,diagnostic="timeout")
             result.update(input=value,expected=expected,elapsed_seconds=time.perf_counter()-start)
             results.append(result)
-    return dict(task=task,language=language,source_tokens=tokens,model_usage=usage,
+    return dict(task=task,language=language,source_tokens=tokens,model_usage=usage,lint_preflight=lint,
                 passed=sum(r["correct"] for r in results),total=len(results),cases=results)
 
 def main():
@@ -50,9 +65,10 @@ def main():
     parser.add_argument("language",choices=("evo","python"))
     parser.add_argument("source",type=Path)
     parser.add_argument("--usage",type=Path)
+    parser.add_argument("--lint",action="store_true",help="record EVO preflight feedback separately")
     args=parser.parse_args()
     usage=json.loads(args.usage.read_text()) if args.usage else None
-    report=evaluate(args.task,args.language,args.source,usage)
+    report=evaluate(args.task,args.language,args.source,usage,preflight=args.lint)
     print(json.dumps(report,indent=2,ensure_ascii=False))
     return int(report["passed"]!=report["total"])
 if __name__=="__main__":sys.exit(main())

@@ -4,7 +4,7 @@ EVO is an experimental AI-first programming language. Read AI_GUIDE.md
 before generating EVO source. Do not invent executable features: proposed
 syntax belongs in EXPERIMENTS.md until implemented and tested.
 
-- Run `python evo.py check path/to/program.evo` to validate syntax.
+- Run `python evo.py check path/to/program.evo` to validate syntax; use `python evo.py lint path/to/program.evo` for optional conservative static diagnostics.
 - Run `python evo.py run path/to/program.evo` only for trusted source.
 - Run `python -m unittest -v` after changing the implementation.
 - Run `python benchmark.py` to compare complete programs with Python.
@@ -28,7 +28,8 @@ syntax belongs in EXPERIMENTS.md until implemented and tested.
   verify lazy evaluation, failure verdicts and original source lines.
 - Run `python benchmark_modules.py` for complete multi-file programs and indexed writes; count every source file and test dependency errors.
 - Run `python benchmark_functions.py` for functions and standard utilities; compare complete programs and verify callback evaluation, default semantics and empty inputs.
-- Run `python evo.py test native_tests/safe.evo` and `python evo.py test native_tests/functions.evo` for native EVO checks.
+- Run `python benchmark_types.py` for runtime contracts, static diagnostics and syntax-token candidates. Compare guards, not annotations alone.
+- Run native tests in safe.evo, functions.evo and types.evo.
 - See evaluation/README.md for the offline AI evaluation pilot; do not treat source token counts as provider usage.
 - Measure correctness, total generated tokens, repair attempts and runtime
   separately. Do not make broad performance claims from small samples.

@@ -110,3 +110,20 @@ The included benchmark is a first controlled test of six small complete programs
   candidates, not executable alternative syntaxes.
 - Twelve complete programs across three runtimes passed. Results measure
   source tokens for these examples, not model generation or runtime speed.
+
+
+## Adopted in 0.11
+
+- Prefix annotations: `fn int add(int a,int b)=>a+b` costs 10 tokens compared
+  with 11 for the colon/arrow and return-colon candidates on both encodings.
+  Untyped code costs 7; typing is optional. The numeric scale/default example
+  costs 12 rather than 13. Parameter-only annotations tie. No abbreviated
+  aliases; names are readable and do not inflate these token examples.
+- Contracts enforce argument and result types at runtime; comparisons use
+  equivalent runtime guards in a limited common domain, not non-enforced
+  annotations. JavaScript integer/float representation differs generally.
+- Lint analyzes generated AST without executing code and reports concise
+  source-line diagnostics. Six known faults cost 100 plain diagnostic tokens
+  vs 178 compact JSON tokens on either encoding; no model repair trials yet.
+- Literal short-circuit folding eliminates unselected code in the emitted
+  expression but does not reduce source-token counts or establish speed gains.

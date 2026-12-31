@@ -24,6 +24,12 @@ process and a 5-second timeout. The program must emit one JSON result from the
 harness; correctness is based on strict JSON values, not formatting. The
 reported elapsed seconds include process startup and harness overhead.
 
+Optional `--lint` for EVO performs a nonexecuting lint preflight before
+the runtime cases and records exit status, plain feedback, feedback-token
+counts and elapsed time separately. Runtime cases still run so static
+diagnostics and actual correctness can be compared. A missing preflight is
+null, and feedback length never substitutes for provider repair counters.
+
 Optional --usage usage.json accepts actual model-provider counters in this shape:
 
     {"generation_input_tokens":100,"generation_output_tokens":30,

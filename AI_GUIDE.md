@@ -1,4 +1,4 @@
-# EVO 0.10 — coding-agent language guide
+# EVO 0.11 — coding-agent language guide
 
 ## Contract
 
@@ -156,11 +156,73 @@ fn apply(f,x)=>f(x)
 print apply(x=>x+1,4)
 ```
 
-Function declarations support positional parameter names, trailing defaults and a single expression after `=>`, or an indented statement suite with return. Defaults are evaluated once, left to right, at definition time; mutable defaults are shared between invocations. Prefer immutable defaults, or use null and allocate a new list/map in the body. Required parameters cannot follow optional ones. No keyword arguments, annotations or forward declarations.
+Function declarations support positional parameter names, trailing defaults and a single expression after `=>`, or an indented statement suite with return. Defaults are evaluated once, left to right, at definition time; mutable defaults are shared between invocations. Prefer immutable defaults, or use null and allocate a new list/map in the body. Required parameters cannot follow optional ones. No keyword arguments or forward declarations. Optional named-function types are described below.
 
 Anonymous expression functions use `x=>expression` for one parameter, `(x,y)=>expression` for multiple and `()=>expression` for none. Their parameters have no defaults. Functions are first-class values: store them, pass them, return them, or call them. Arrow bodies extend through the expression until a delimiter; parenthesize functions when calling immediately (e.g. `(x=>x+1)(4)`) or using as operands or conditional branches. Closures have Python-style lexical scope and late binding of captured names. There are no explicit global/nonlocal declarations. Avoid shadowing standard library names or creating closures over implicit `it` when you intend to capture each separate item; use named parameters instead.
 
-Existing implicit-item methods do NOT automatically invoke function values: use `xs.map(f(it))` rather than `xs.map(f)` to transform with a callback. No static typing or const semantics yet.
+Existing implicit-item methods do NOT automatically invoke function values: use `xs.map(f(it))` rather than `xs.map(f)` to transform with a callback. No comprehensive static typing or const semantics yet.
+
+## Optional function contracts and inference (0.11)
+
+Use prefix type names to annotate named function parameters and/or the return:
+
+```evo
+fn int add(int a,int b=2)=>a+b
+fn str label(str name)=>"Item: "+name
+fn num scale(num x,n=2)=>x*n
+fn fn make(int n)=>x=>x*n
+print add(4)
+```
+
+Return annotation precedes the function name; parameter annotations precede
+parameter names. An omitted annotation leaves the corresponding value dynamic.
+Use only these types:
+
+| Type | Accepted values |
+|---|---|
+| int | Exact integers, not booleans |
+| float | Exact floating-point values, not integers |
+| num | int or float, not booleans |
+| str | String |
+| bool | Boolean |
+| list | List (element types not checked) |
+| map | Map (key/value types not checked) |
+| null | Null only |
+| fn | Callable |
+| any | Any value |
+
+No implicit conversion, no typed variables, generics, union types or anonymous
+function annotations. A typed function checks arguments (including defaults)
+before executing its body, then checks the result, including implicit null on
+fallthrough. Defaults still evaluate at definition time; their runtime type
+is checked when used in a call. A mismatch raises an ordinary TypeError and
+can be caught with `!?` or `try/catch`. Untyped functions are not wrapped.
+Annotations do not guarantee finiteness of floats. Existing names such as int
+remain valid as ordinary variable names where the grammar expects a name.
+
+Run `python evo.py lint file.evo` before execution. The optional `--json`
+flag returns an array of diagnostics with file, line, code and message (for
+syntactically valid input); nonzero exit means diagnostics or syntax errors.
+Plain output is more token-efficient for agents. The linter does not execute
+the program or its imported modules. It checks each dependency as a separate
+file, without resolving cross-module signatures.
+
+| Code | Static diagnostic |
+|---|---|
+| E101 | Known argument type incompatible with a declared parameter |
+| E102 | Known call has wrong positional arity |
+| E103 | Incompatible explicit or straight-line implicit return |
+| E104 | Known default value incompatible with a declared parameter |
+| E105 | Addition of known incompatible built-in types |
+
+Analysis tracks literals, simple assignments, some arithmetic/comparisons and
+direct named functions/signatures along straight-line statements. It clears
+facts after uncertain control flow, and does not analyze callback bodies,
+conditional branches, short-circuit RHS or general imported member calls.
+Dynamic values are not errors. Lint has limited coverage and is not a proof
+of correctness, so run tests. Use `check` for syntax only. Runtime enforcement
+is independent of lint. Literal boolean ternaries and left-hand boolean
+logic may be folded before execution; unselected branches are still parsed.
 
 ## Collections: implicit item expressions
 
@@ -252,13 +314,13 @@ The runtime currently relies on ordinary Python types and built-in functions. To
 
 ## Explicitly not supported
 
-Do not emit `const` declarations, ambiguous BASIC equality with `=`, class declarations, Python `lambda` spelling, function type annotations, f-strings, general comprehensions, async/await, typed catches, arbitrary Python imports, package imports, field assignment, or slice assignment. No keyword arguments, anonymous function blocks, defaults on anonymous arrows, source-level GUI, HTTP server or database API. These are future design candidates.
+Do not emit `const` declarations, ambiguous BASIC equality with `=`, class declarations, Python `lambda` spelling, colon-style function annotations, f-strings, general comprehensions, async/await, typed catches, arbitrary Python imports, package imports, field assignment, or slice assignment. No keyword arguments, anonymous function blocks, defaults on anonymous arrows, source-level GUI, HTTP server or database API. These are future design candidates.
 
 ## Agent validation loop
 
 1. Read this guide and the task.
 2. Write canonical EVO using implemented features only.
-3. Run `python evo.py check program.evo`.
+3. Run `python evo.py check program.evo` and optionally `python evo.py lint program.evo`.
 4. Run `python evo.py run program.evo` with expected inputs for trusted code.
 5. Correct any compiler or runtime errors. Record the total attempts, generated tokens and elapsed time.
 6. Compare outputs with an independent reference. Report any unsupported feature rather than inventing working syntax.

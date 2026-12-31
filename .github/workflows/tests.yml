@@ -20,4 +20,6 @@ jobs:
       - run: python -m unittest -v
       - run: python evo.py test native_tests/safe.evo
       - run: python evo.py test native_tests/functions.evo
+      - run: python evo.py test native_tests/types.evo
+      - run: python evo.py lint examples/types.evo
       - run: python benchmark.py

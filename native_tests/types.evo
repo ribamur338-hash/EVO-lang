@@ -1,0 +1,15 @@
+fn int add(int a,int b=2)=>a+b
+fn str identity(x)=>x
+fn num scale(num x)=>x*2
+
+test correct:
+    assert add(3)==5
+    assert scale(2.5)==5.0
+
+test incorrect:
+    throws add("bad")
+    throws add(true)
+    throws identity(1)
+
+test recovery:
+    assert (add("bad")!?0)==0

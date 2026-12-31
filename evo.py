@@ -1,7 +1,8 @@
-"""EVO 0.10 experimental: lexer, parser, Python transpiler and run/check CLI."""
+"""EVO 0.11 experimental: lexer, parser, Python transpiler and run/check CLI."""
 import argparse
 import ast
 import keyword
+import json as _cli_json
 import math
 import re
 import sys
@@ -147,7 +148,9 @@ class Expr:
                     continue
                 lhs=f"{lhs}.{name}";continue
             if tok=="?" and minp<=5:
-                self.take();yes=self.expr();self.need(":");no=self.expr(5,stop);lhs=f"({yes} if {lhs} else {no})";continue
+                self.take();yes=self.expr();self.need(":");no=self.expr(5,stop)
+                lhs=f"({yes})" if lhs=="True" else f"({no})" if lhs=="False" else f"({yes} if {lhs} else {no})"
+                continue
             p=OPS.get(tok,-1)
             if p<minp:break
             if tok in COMPARISONS:
@@ -161,6 +164,9 @@ class Expr:
             elif tok=="@":lhs=f"_evo_matmul({lhs}, {rhs})"
             elif tok==".*":lhs=f"_evo_mul({lhs}, {rhs})"
             elif tok=="..":lhs=f"range({lhs}, {rhs})"
+            elif tok in ("and","or") and lhs in ("True","False"):
+                # Literal left operands can be folded without evaluating RHS.
+                lhs=f"({rhs})" if (lhs=="True")== (tok=="and") else lhs
             else:lhs=f"({lhs} {tok} {rhs})"
         return lhs
     def all(self):
@@ -187,20 +193,31 @@ def closing_paren(tokens,start,line):
             if depth==0:return i
     raise EvoSyntax(f"Line {line}: missing )")
 
-def parameters(tokens,line,*,defaults):
+TYPES={"int","float","num","str","bool","list","map","null","fn","any"}
+
+def type_name(token,line):
+    if token not in TYPES:raise EvoSyntax(f"Line {line}: unknown type {token!r}")
+    return token
+
+def parameters(tokens,line,*,defaults,types=False):
     if not tokens:return []
     names=set();params=[];optional=False
     for part in split_top(tokens,","):
         if not part:raise EvoSyntax(f"Line {line}: empty parameter")
+        kind=None
+        if types and len(part)>1 and NAME.fullmatch(part[1]):
+            kind=type_name(part[0],line)
+            part=part[1:]
         name=identifier(part[0],line)
         if name in names:raise EvoSyntax(f"Line {line}: duplicate parameters")
         names.add(name)
+        decl=f"{name}: {kind!r}" if kind else name
         if len(part)==1:
             if optional:raise EvoSyntax(f"Line {line}: required parameter after default")
-            params.append(name)
+            params.append(decl)
         elif defaults and len(part)>2 and part[1]=="=":
             optional=True
-            params.append(f"{name}={expression(part[2:],line)}")
+            params.append(f"{decl}={expression(part[2:],line)}")
         else:raise EvoSyntax(f"Line {line}: invalid parameter")
     return params
 
@@ -231,7 +248,7 @@ def assignment_statement(tokens,line):
 
 class Compiler:
     def __init__(self,src):
-        self.lines=[];self.out=[];self.source_lines=[];self.tests=[];self.imports=[];self.exports=set();self.module_lines={};self.i=0;self.current_line=0
+        self.lines=[];self.out=[];self.source_lines=[];self.tests=[];self.imports=[];self.exports=set();self.module_lines={};self.diagnostics=[];self.i=0;self.current_line=0
         for num,line in enumerate(src.splitlines(),1):
             prefix=line[:len(line)-len(line.lstrip())]
             if "\t" in prefix:raise EvoSyntax(f"Line {num}: use spaces, not tabs")
@@ -252,12 +269,20 @@ class Compiler:
             self.current_line=n
             head=t[0]
             if head=="fn":
-                if len(t)<5 or t[2]!="(":raise EvoSyntax(f"Line {n}: invalid function")
-                name=identifier(t[1],n)
+                if len(t)<5:raise EvoSyntax(f"Line {n}: invalid function")
+                result=None
+                if t[2]=="(":start=2
+                elif len(t)>=6 and t[3]=="(":
+                    result=type_name(t[1],n);start=3
+                else:raise EvoSyntax(f"Line {n}: invalid function")
+                name=identifier(t[start-1],n)
                 if depth==0 and not name.startswith("_"):self.exports.add(name)
-                j=closing_paren(t,2,n)
-                params=parameters(t[3:j],n,defaults=True)
-                self.emit(depth,f"def {name}({', '.join(params)}):")
+                j=closing_paren(t,start,n)
+                params=parameters(t[start+1:j],n,defaults=True,types=True)
+                if result or any(":" in p.split("=",1)[0] for p in params):
+                    self.emit(depth,"@_evo_typed")
+                annotation=f" -> {result!r}" if result else ""
+                self.emit(depth,f"def {name}({', '.join(params)}){annotation}:")
                 rest=t[j+1:]
                 if rest==[":"]:self.suite(depth+1,indent)
                 elif rest and rest[0]=="=>":self.emit(depth+1,"return "+expression(rest[1:],n))
@@ -343,7 +368,7 @@ class Compiler:
     def compile(self):
         if self.lines and self.lines[0][0]!=0:raise EvoSyntax(f"Line {self.lines[0][1]}: program must start without indentation")
         self.block(0,0)
-        header="from evo_runtime import *\nfrom evo_runtime import _evo_iter, _evo_print, _evo_raise, _evo_group, _evo_any, _evo_all, _evo_stats, _evo_freq, _evo_order, _evo_unique, _evo_find, _evo_setop, _evo_zip, _evo_flat, _evo_matmul, _evo_mul, _evo_transpose, _evo_shape, _evo_regex_test, _evo_Exception, _evo_exception_text, _evo_assert_fail, _evo_throws, _evo_recover, _evo_module_loader\n"
+        header="from evo_runtime import *\nfrom evo_runtime import _evo_iter, _evo_print, _evo_raise, _evo_group, _evo_any, _evo_all, _evo_stats, _evo_freq, _evo_order, _evo_unique, _evo_find, _evo_setop, _evo_zip, _evo_flat, _evo_matmul, _evo_mul, _evo_transpose, _evo_shape, _evo_regex_test, _evo_Exception, _evo_exception_text, _evo_assert_fail, _evo_throws, _evo_recover, _evo_module_loader, _evo_typed\n"
         source=header+"\n".join(self.out)+"\n"
         try:compile(source,"<generated EVO>","exec")
         except SyntaxError as e:
@@ -352,9 +377,12 @@ class Compiler:
             raise EvoSyntax(f"{location}: {e.msg}") from e
         return source
 
-def _prepare(src,filename=None):
+def _prepare(src,filename=None,*,lint=False):
     compiler=Compiler(src)
     code=compiler.compile()
+    if lint:
+        from evo_lint import analyze
+        compiler.diagnostics.extend(analyze(code,compiler.source_lines,filename or "<EVO>"))
     if not compiler.imports:return compiler,code
     if not filename or str(filename).startswith("<"):
         raise EvoSyntax("Local imports require a source file path.")
@@ -375,6 +403,7 @@ def _prepare(src,filename=None):
         try:
             module=Compiler(text)
             generated=module.compile()
+            if lint:compiler.diagnostics.extend(analyze(generated,module.source_lines,name+".evo"))
             for dep,dep_line in module.imports:visit(dep,dep_line)
         except EvoSyntax as exc:
             raise EvoSyntax(f"{name}.evo: {exc}") from exc
@@ -390,6 +419,8 @@ def _prepare(src,filename=None):
     return compiler,code
 
 def transpile(src,filename=None):return _prepare(src,filename)[1]
+
+def lint_source(src,filename=None):return _prepare(src,filename,lint=True)[0].diagnostics
 
 def _source_location(exc,compiler,filename):
     tb=exc.__traceback__
@@ -450,15 +481,23 @@ def run_tests(src,filename="<EVO>"):
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
     sub=parser.add_subparsers(dest="command",required=True)
-    for name in ("run","check","compile","test"):
+    for name in ("run","check","compile","test","lint"):
         p=sub.add_parser(name);p.add_argument("file",type=Path)
         if name=="compile":p.add_argument("-o","--output",type=Path)
+        if name=="lint":p.add_argument("--json",action="store_true")
     args=parser.parse_args()
     try:
         src=args.file.read_text(encoding="utf-8-sig")
         if args.command=="run":run(src,str(args.file))
         elif args.command=="check":transpile(src,str(args.file));print("Valid EVO syntax")
         elif args.command=="test":return run_tests(src,str(args.file))
+        elif args.command=="lint":
+            diagnostics=lint_source(src,str(args.file))
+            if args.json:print(_cli_json.dumps(diagnostics,ensure_ascii=False,separators=(",",":")))
+            elif diagnostics:
+                for d in diagnostics:print(f"{d['file']}:{d['line']} {d['code']}: {d['message']}")
+            else:print("No static diagnostics")
+            return int(bool(diagnostics))
         else:
             out=args.output or args.file.with_suffix(".py")
             if out.resolve()==args.file.resolve():raise EvoSyntax("Output must not overwrite the EVO source.")

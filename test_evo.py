@@ -419,4 +419,54 @@ class Tests(unittest.TestCase):
             result=subprocess.run([sys.executable,'-I',str(output)],cwd=root,capture_output=True,text=True)
             self.assertEqual(result.returncode,0,result.stderr)
             self.assertEqual(result.stdout,'12\n')
+    def test_typed_functions(self):
+        self.assertEqual(run('fn int add(int x,int y=2)=>x+y\nprint add(4)\nprint add(4,5)\nfn num scale(num x)=>x*2\nprint scale(2.5)\nfn fn make(int n)=>x=>x*n\nprint make(3)(4)'), '6\n9\n5.0\n12\n')
+        self.assertEqual(run('fn list a(list x)=>x\nprint a([1])\nfn map b(map x)=>x\nprint b({"x":2})\nfn bool c(bool x)=>x\nprint c(true)\nfn null d():\n    return\nprint d()\nfn any e(any x)=>x\nprint e("ok")'), "[1]\n{'x': 2}\ntrue\nnull\nok\n")
+        for src in ('fn int f(int x)=>x\nf(true)','fn str f(x)=>x\nf(2)','fn float f(float x)=>x\nf(2)','fn num f(num x)=>x\nf(false)','fn int f(int x="bad")=>x\nf()','fn int f():\n    x=1\nf()','fn fn f()=>1\nf()'):
+            with self.subTest(src=src),self.assertRaises(TypeError):run(src)
+        self.assertEqual(run('fn int f(int x)=>x\ng=f\nprint g("bad")!?7'), '7\n')
+    def test_typed_syntax(self):
+        for src in ('fn unknown f(x)=>x','fn f(unknown x)=>x','fn f(int x,int x)=>x','fn f(int x=1,int y)=>x','fn f(int)=>int','f=(int x)=>x'):
+            if src=='fn f(int)=>int':
+                evo.transpile(src) # existing identifier remains legal
+            else:
+                with self.subTest(src=src),self.assertRaises(evo.EvoSyntax):evo.transpile(src)
+    def test_static_diagnostics(self):
+        source='fn int add(int a,int b=2)=>a+b\nx="hello"\nprint add(x)\nprint add()\nfn str bad()=>3\nfn test_default(int x="bad")=>x\nprint 1+"x"'
+        errors=evo.lint_source(source)
+        self.assertEqual([(x['line'],x['code']) for x in errors],[(3,'E101'),(4,'E102'),(5,'E103'),(6,'E104'),(7,'E105')])
+        self.assertIn('expected int, got str',errors[0]['message'])
+        self.assertEqual(evo.lint_source('fn int f(int x)=>x\na=2+3\nprint f(a)\nprint f("bad")!?0\nthrows f("bad")\nfn int never():\n    raise "bad"'),[])
+        self.assertEqual(evo.lint_source('fn int f(int x)=>x\na="bad"\nif true:\n    a=1\nprint f(a)'),[])
+        self.assertEqual(evo.lint_source('fn num f(num a)=>a\nfn int g(int a)=>a\nprint g(f(1))'),[])
+        self.assertEqual(evo.lint_source('fn int f():\n    x=1')[0]['code'],'E103')
+    def test_lint_cli_modules(self):
+        import json
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d)
+            (root/'lib.evo').write_text('fn int f(int x)=>x\nprint f("bad")')
+            (root/'main.evo').write_text('import lib\nprint "must not run"')
+            result=self.module_command(root,'lint','--json')
+            self.assertEqual(result.returncode,1,result.stderr)
+            errors=json.loads(result.stdout)
+            self.assertEqual([(x['file'],x['line'],x['code']) for x in errors],[('lib.evo',2,'E101')])
+            self.assertEqual(self.module_command(root,'check').returncode,0)
+    def test_typed_standalone(self):
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d)
+            (root/'lib.evo').write_text('fn int twice(int x)=>x*2')
+            (root/'main.evo').write_text('import lib\nprint lib.twice(3)\nprint lib.twice(false)!?9')
+            output=root/'standalone.py'
+            result=self.module_command(root,'compile','-o',str(output))
+            self.assertEqual(result.returncode,0,result.stderr)
+            for path in root.glob('*.evo'):path.unlink()
+            result=subprocess.run([sys.executable,'-I',str(output)],cwd=root,capture_output=True,text=True)
+            self.assertEqual(result.returncode,0,result.stderr)
+            self.assertEqual(result.stdout,'6\n9\n')
+    def test_literal_optimization(self):
+        source='print true?1:1/0\nprint false and 1/0\nprint true or 1/0\nprint true and 5\nprint false or 7'
+        self.assertEqual(run(source),'1\nfalse\ntrue\n5\n7\n')
+        generated=evo.transpile(source)
+        self.assertNotIn('1 / 0',generated)
+        self.assertEqual(run('calls=[]\nfn f():\n    calls.append(1)\n    return 3\nprint true?f():f()\nprint calls'), '3\n[1]\n')
 if __name__=="__main__":unittest.main()
