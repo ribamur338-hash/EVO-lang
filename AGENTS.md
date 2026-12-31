@@ -22,6 +22,8 @@ syntax belongs in EXPERIMENTS.md until implemented and tested.
   verify duplicate handling, operand order, precedence, equality and empty inputs.
 - Run `python benchmark_matrix.py` for matrix operations; verify dimensions,
   empty vectors, numeric precision and shared-domain reference semantics.
+- Run `python benchmark_text.py` for text and CSV; check malformed inputs,
+  quoting, Unicode, literal replacement and file round trips.
 - Measure correctness, total generated tokens, repair attempts and runtime
   separately. Do not make broad performance claims from small samples.
 - Maintain documentation in English and prefer one canonical syntax per

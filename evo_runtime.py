@@ -1,6 +1,10 @@
 """EVO runtime (Python 3.10+). Local, trusted programs only."""
 from pathlib import Path
+from pathlib import Path as _evo_Path
 import json as _json
+import csv as _evo_csvlib
+import io as _evo_io
+import re as _evo_re
 import math
 from fractions import Fraction as _evo_fraction
 from math import isfinite as _evo_isfinite
@@ -182,6 +186,104 @@ class _Json:
     parse = staticmethod(_json.loads)
     stringify = staticmethod(lambda x: _json.dumps(x, ensure_ascii=False))
 json = _Json()
+def _evo_delimiter(sep):
+    if not _evo_builtins.isinstance(sep,_evo_builtins.str) or _evo_builtins.len(sep)!=1 or sep in '\r\n"\0':
+        raise EvoError("CSV delimiter must be one character other than quote, newline or NUL")
+    return sep
+
+def _evo_columns(columns):
+    if not _evo_builtins.isinstance(columns,_evo_builtins.list) or not columns:
+        raise EvoError("CSV columns must be a nonempty list")
+    if _evo_builtins.any(not _evo_builtins.isinstance(x,_evo_builtins.str) or not x for x in columns):
+        raise EvoError("CSV column names must be nonempty strings")
+    if _evo_builtins.len(_evo_builtins.set(columns))!=_evo_builtins.len(columns):
+        raise EvoError("CSV column names must be unique")
+    return columns
+
+def _evo_csv_parse(text,sep=","):
+    sep=_evo_delimiter(sep)
+    if not _evo_builtins.isinstance(text,_evo_builtins.str):
+        raise EvoError("CSV input must be text")
+    try:
+        reader=_evo_csvlib.reader(_evo_io.StringIO(text.removeprefix("\ufeff"),newline=""),delimiter=sep,strict=True)
+        headers=None
+        rows=[]
+        for values in reader:
+            if not values:continue
+            if headers is None:
+                headers=_evo_columns(values)
+            else:
+                if _evo_builtins.len(values)!=_evo_builtins.len(headers):
+                    raise EvoError(f"CSV row ending on line {reader.line_num} has the wrong number of fields")
+                rows.append(_evo_builtins.dict(_evo_builtins.zip(headers,values)))
+        return rows
+    except _evo_csvlib.Error as exc:
+        raise EvoError(f"CSV: {exc}") from exc
+
+def _evo_csv_cell(value):
+    kind=_evo_builtins.type(value)
+    if value is None:return ""
+    if kind is _evo_builtins.bool:return "true" if value else "false"
+    if kind is _evo_builtins.str:return value
+    if kind is _evo_builtins.int or (kind is _evo_builtins.float and _evo_isfinite(value)):
+        return _evo_builtins.str(value)
+    raise EvoError("CSV cells must be strings, finite numbers, booleans or null")
+
+def _evo_csv_stringify(rows,columns=None,sep=","):
+    sep=_evo_delimiter(sep)
+    if not _evo_builtins.isinstance(rows,_evo_builtins.list):
+        raise EvoError("CSV rows must be a list of maps")
+    if columns is None:
+        if not rows:return ""
+        if not _evo_builtins.isinstance(rows[0],_evo_builtins.dict):raise EvoError("CSV rows must be maps")
+        columns=_evo_builtins.list(rows[0])
+    columns=_evo_columns(columns)
+    keys=_evo_builtins.set(columns)
+    buffer=_evo_io.StringIO(newline="")
+    writer=_evo_csvlib.writer(buffer,delimiter=sep,lineterminator="\r\n")
+    try:
+        writer.writerow(columns)
+        for row in rows:
+            if not _evo_builtins.isinstance(row,_evo_builtins.dict) or _evo_builtins.set(row)!=keys:
+                raise EvoError("CSV row columns must match the header")
+            writer.writerow([_evo_csv_cell(row[col]) for col in columns])
+        return buffer.getvalue()
+    except _evo_csvlib.Error as exc:
+        raise EvoError(f"CSV: {exc}") from exc
+
+class _evo_Csv:
+    parse=staticmethod(_evo_csv_parse)
+    stringify=staticmethod(_evo_csv_stringify)
+    @staticmethod
+    def read(path,sep=","):
+        return _evo_csv_parse(_evo_Path(path).read_bytes().decode("utf-8"),sep)
+    @staticmethod
+    def write(path,rows,columns=None,sep=","):
+        data=_evo_csv_stringify(rows,columns,sep)
+        _evo_Path(path).write_bytes(data.encode("utf-8"))
+
+csv=_evo_Csv()
+
+def _evo_regex_compile(text,pattern):
+    if not _evo_builtins.isinstance(text,_evo_builtins.str) or not _evo_builtins.isinstance(pattern,_evo_builtins.str):
+        raise EvoError("regex text and pattern must be strings")
+    try:return _evo_re.compile(pattern)
+    except _evo_re.error as exc:raise EvoError(f"Regex: {exc}") from exc
+
+def _evo_regex_test(text,pattern):
+    return _evo_regex_compile(text,pattern).search(text) is not None
+
+class _evo_Rx:
+    @staticmethod
+    def scan(text,pattern):
+        return [match.group(0) for match in _evo_regex_compile(text,pattern).finditer(text)]
+    @staticmethod
+    def replace(text,pattern,replacement):
+        if not _evo_builtins.isinstance(replacement,_evo_builtins.str):
+            raise EvoError("regex replacement must be a string")
+        return _evo_regex_compile(text,pattern).sub(lambda match:replacement,text)
+
+rx=_evo_Rx()
 def _evo_raise(value): raise EvoError(str(value))
 def _evo_text(value):
     if value is None: return "null"

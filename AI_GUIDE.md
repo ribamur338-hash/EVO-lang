@@ -1,4 +1,4 @@
-# EVO 0.6 — coding-agent language guide
+# EVO 0.7 — coding-agent language guide
 
 ## Contract
 
@@ -142,6 +142,22 @@ Zip accepts one explicit iterable argument (not an implicit-item expression); pa
 
 Ordinary Python-backed list methods such as append are currently available. For portable EVO examples, avoid relying on unspecified host-specific attributes or methods.
 
+## Text and CSV (0.7)
+
+| EVO | Meaning |
+|---|---|
+| `text~pattern` | Boolean: any regex match in text |
+| `rx.scan(text,pattern)` | List of full, nonoverlapping matching substrings |
+| `rx.replace(text,pattern,replacement)` | Replace all matches with literal text |
+| `csv.parse(text,sep)` | Parse header-based CSV into list of maps |
+| `csv.read(path,sep)` | Read UTF-8 CSV file (optional BOM) |
+| `csv.stringify(rows,columns,sep)` | Serialize maps to CSV text |
+| `csv.write(path,rows,columns,sep)` | Write UTF-8 CSV after validation |
+
+Regex uses Python regular-expression syntax and Unicode behavior. `~` has comparison precedence and cannot be chained with comparisons. `rx.scan` returns the full match even if there are capture groups, and [] if nothing matches. Replacement is literal: dollar signs and backslashes have no special replacement meaning. Strings use normal EVO escapes; double the backslash in a source string to pass one backslash to a regex. Malformed patterns raise an EVO runtime error. Run only trusted patterns and inputs; pathological regexes may consume excessive time.
+
+CSV delimiter defaults to comma. Header names must be nonempty and unique; each record must have exactly the declared number of fields. Quoted commas, doubled quotes, and embedded newlines are supported. Blank physical records are ignored; empty files and header-only files return []. Every parsed cell is a string, including empty cells (use int/float conversion explicitly). `csv.stringify` and `csv.write` accept an optional list of column names (otherwise use first row's key order), followed by an optional delimiter; use null for inferred columns with a custom delimiter. Every row must have exactly these keys. Strings are preserved, finite numbers are converted to text, booleans become true/false, and null becomes an empty cell. CSV is not a typed serialization format. Empty rows without columns produce an empty string. Output uses CRLF line endings; files are overwritten only after successful validation. Malformed CSV and mismatched row widths raise runtime errors. CSV output is raw data, not sanitized for spreadsheet formulas.
+
 ## Standard utilities
 
 | Operation | Usage |
@@ -149,6 +165,8 @@ Ordinary Python-backed list methods such as append are currently available. For 
 | Print | `print a,b` (space-separated, newline) |
 | Math | `abs(x)`, `min(xs)`, `max(xs)`, `round(x)`, `sum(xs)`, `len(xs)`, `sorted(xs)`, `range(n)` |
 | Text files | `read_text(path)`, `write_text(path,text)` (UTF-8; overwrites on write) |
+| CSV | `csv.read(path)`, `csv.parse(text)`, `csv.write(path,rows)`, `csv.stringify(rows)` |
+| Regex | `text~pattern`, `rx.scan(text,pattern)`, `rx.replace(text,pattern,replacement)` |
 | JSON | `json.read(path)`, `json.write(path,value)`, `json.parse(text)`, `json.stringify(value)` |
 | Conversion | `int(x)`, `float(x)`, `str(x)`, `bool(x)` |
 | Math module | `import math`; `math.sqrt(x)` and other Python math operations |

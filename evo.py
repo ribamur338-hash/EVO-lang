@@ -1,4 +1,4 @@
-"""EVO 0.6 experimental: lexer, parser, Python transpiler and run/check CLI."""
+"""EVO 0.7 experimental: lexer, parser, Python transpiler and run/check CLI."""
 import argparse
 import ast
 import keyword
@@ -14,8 +14,8 @@ TOKEN = re.compile(r'''\s+|\#.*|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\d+(?:\.(?!\
 NAME = re.compile(r"[A-Za-z_][A-Za-z_0-9]*\Z")
 RESERVED = set("fn print null true false and or not if else elif for in while break continue return raise import it const".split())
 SET_OPS={"|":"union","&":"intersection","^":"symmetric","\\":"difference"}
-COMPARISONS = {"in","==","!=","<",">","<=",">="}
-OPS = {"or":10,"and":20,"in":30,"==":30,"!=":30,"<":30,">":30,"<=":30,">=":30,"|":31,"^":32,"&":33,"\\":33,"..":35,"+":40,"-":40,"*":50,"@":50,".*":50,"/":50,"//":50,"%":50,"**":60}
+COMPARISONS = {"in","==","!=","<",">","<=",">=","~"}
+OPS = {"or":10,"and":20,"in":30,"~":30,"==":30,"!=":30,"<":30,">":30,"<=":30,">=":30,"|":31,"^":32,"&":33,"\\":33,"..":35,"+":40,"-":40,"*":50,"@":50,".*":50,"/":50,"//":50,"%":50,"**":60}
 
 def lex(text, lineno):
     pos=0; tokens=[]
@@ -143,6 +143,7 @@ class Expr:
             self.take()
             rhs=self.expr(p if tok=="**" else p+1,stop)
             if tok in SET_OPS:lhs=f"_evo_setop({lhs}, {rhs}, {SET_OPS[tok]!r})"
+            elif tok=="~":lhs=f"_evo_regex_test({lhs}, {rhs})"
             elif tok=="@":lhs=f"_evo_matmul({lhs}, {rhs})"
             elif tok==".*":lhs=f"_evo_mul({lhs}, {rhs})"
             elif tok=="..":lhs=f"range({lhs}, {rhs})"
@@ -228,7 +229,7 @@ class Compiler:
     def compile(self):
         if self.lines and self.lines[0][0]!=0:raise EvoSyntax(f"Line {self.lines[0][1]}: program must start without indentation")
         self.block(0,0)
-        header="from evo_runtime import *\nfrom evo_runtime import _evo_iter, _evo_print, _evo_raise, _evo_group, _evo_any, _evo_all, _evo_stats, _evo_freq, _evo_order, _evo_unique, _evo_find, _evo_setop, _evo_zip, _evo_flat, _evo_matmul, _evo_mul, _evo_transpose, _evo_shape\n"
+        header="from evo_runtime import *\nfrom evo_runtime import _evo_iter, _evo_print, _evo_raise, _evo_group, _evo_any, _evo_all, _evo_stats, _evo_freq, _evo_order, _evo_unique, _evo_find, _evo_setop, _evo_zip, _evo_flat, _evo_matmul, _evo_mul, _evo_transpose, _evo_shape, _evo_regex_test\n"
         source=header+"\n".join(self.out)+"\n"
         try:compile(source,"<generated EVO>","exec")
         except SyntaxError as e:

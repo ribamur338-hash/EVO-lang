@@ -1,6 +1,6 @@
 # EVO — experimental AI-first programming language
 
-**Milestone 0.6 (numeric vectors and matrices).**
+**Milestone 0.7 (CSV and regular expressions).**
 
 EVO is designed to minimize end-to-end software development time for language models, not merely source length. The language changes in response to token counts, executable correctness, generation reliability and runtime measurements.
 
@@ -20,6 +20,13 @@ Extract this archive, then open a terminal in its root:
 The last command needs `tiktoken` (install using `python -m pip install tiktoken`). It creates `evo_full_program_results.json`. Without it, `python benchmark.py` measures characters, output equality and local runtime instead.
 
 **Trust boundary:** EVO executes transpiled Python in the current process or as a standalone Python file. It is not a secure sandbox. Run only trusted source code. Generated programs have ordinary user-level filesystem privileges.
+
+## Changes in 0.7
+
+- Added `text~pattern`, `rx.scan` and `rx.replace`, with full matches and literal replacements.
+- Added UTF-8 `csv.read`, `csv.parse`, `csv.stringify`, `csv.write`: header validation, quoting, embedded newlines, explicit separators and row-width checks. Parsed cells are strings; convert numeric values explicitly.
+- Run `python benchmark_text.py` with tiktoken, Node.js, Perl and pandas. All 54 executions matched expected results across nine regex and six CSV cases. Regex totals o200k_base/cl100k_base: EVO 199/199; Python 292/292; JavaScript 268/259; Perl 409/400. CSV: EVO 157/162; Python 313/313; pandas 295/297.
+- Added `examples/codes.evo` with CSV fixture and Python reference. Standalone compilation does not need pandas or third-party regex libraries. No universal efficiency or model-generation claim.
 
 ## Changes in 0.6
 
@@ -69,7 +76,7 @@ The last command needs `tiktoken` (install using `python -m pip install tiktoken
 | 0.1 Grammar and execution | Dedicated lexer, Pratt expression compiler, indentation-based statements, diagnostics, run/check CLI | Full formal grammar, static type checker, independent AST interpreter |
 | 0.2 Standard library | Lists/maps, aggregation, text/JSON files, standard numeric functions, math | Networking, GUI, databases, concurrency, package system |
 | 0.3 Transpiler and optimization | Standalone Python output, half-open ranges, guarded fused aggregation | Native compiler, optimizer passes, source maps, performance guarantees |
-| 0.4 Comparisons | Nine complete executable programs, paired Python references, thirty-three test methods, optional token counts | Blind model evaluations, larger programs, hidden tests, other runtimes |
+| 0.4 Comparisons | Ten complete executable programs, paired Python references, thirty-eight test methods, optional token counts | Blind model evaluations, larger programs, hidden tests, other runtimes |
 
 ## First program
 
@@ -101,6 +108,7 @@ Output:
 - `benchmark_collections.py`: sorting, deduplication and search comparisons including Perl.
 - `benchmark_sets.py`: ordered set algebra, pairing and flattening comparisons.
 - `benchmark_matrix.py`: numeric array comparisons including NumPy.
+- `benchmark_text.py`: regular expression and CSV token comparisons.
 - `AGENTS.md`: lightweight instructions for coding agents.
 - `LICENSE`: MIT license.
 

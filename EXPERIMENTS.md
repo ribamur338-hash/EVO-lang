@@ -45,11 +45,18 @@ The project invents instructions deliberately. A proposed instruction may differ
 - 12 complete numeric-output programs validated in EVO, pure Python, NumPy and JavaScript. Token totals o200k_base/cl100k_base: EVO 230/230; Python 344/344; NumPy 354/354; JavaScript 470/470. Includes literal setup and imports. Finite small integer fixtures are JSON-compatible when printed; equality outside this domain is not assumed. No BLAS/runtime speed or AI-generation claim.
 - Added a composed unit-cost matrix example and tested shape, exact integer arithmetic, floating-point cancellation and incompatible inputs.
 
+## Adopted in 0.7
+
+- Regex search `~`, extraction `rx.scan`, literal replacement `rx.replace`; CSV `csv.read/parse/write/stringify`, following the JSON namespace convention.
+- Nine regex and six CSV JSON-output programs in `benchmark_text.py`. Regex search operator consumes 62/62 tokens across three programs compared with 65/65 for method variants; scan/replace spellings tie. CSV parse/stringify names tie measured alternatives, so retain naming consistency. File operations use the same namespace and are tested separately.
+- Regex totals o200k_base/cl100k_base: EVO 199/199, Python 292/292, JavaScript 268/259, Perl 409/400. CSV: EVO 157/162, Python 313/313, pandas 295/297. All 54 executions matched expected results. Regex references share a common ASCII pattern subset; CSV references use well-formed string cells. These results do not measure model-generation speed or universal efficiency.
+- Added real CSV code filtering example, CLI diagnostics and standalone compilation tests. Typed CSV schemas and regex resource limits remain future work.
+
 ## Candidate backlog (not implemented)
 
 | Candidate | Intended semantics | Required validation |
 |---|---|---|
-| `table.read(path)` | Parse typed CSV with defined encoding | Quoting, missing fields, invalid records |
+| Typed CSV schema | Optional explicit field conversions | Missing values, locale, precision |
 | `parallel xs.map(f(it))` | Ordered concurrent independent operations | Determinism, cancellation, errors |
 | `test name:` | Built-in test block | Isolation, assertion diff, discovery |
 | `ui window ...` | Declarative GUI description | Widget state, layout, event lifecycle |

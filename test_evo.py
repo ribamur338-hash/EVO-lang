@@ -227,4 +227,61 @@ class Tests(unittest.TestCase):
             self.assertEqual(_evo_transpose(_evo_transpose(a)),a)
             self.assertEqual(_evo_mul(a,2),[[2*x for x in r] for r in a])
         with self.assertRaises(RuntimeError):_evo_matmul([[1,2]],[[1,2]])
+    def test_regex(self):
+        self.assertEqual(run('print "abc123"~"[0-9]+"\nprint not ("abc"~"[0-9]+")\nprint "x"~"x" and true\nprint rx.scan("a12 b34","([0-9]+)")\nprint rx.scan("ab","")\nprint rx.scan("abc","[0-9]+")'), "true\ntrue\ntrue\n['12', '34']\n['', '', '']\n[]\n")
+        self.assertEqual(run('print rx.replace("a12 b34","[0-9]+","$1")\nprint rx.replace("abc","[0-9]+","#")'), 'a$1 b$1\nabc\n')
+        for s in ('print "a"~"["','print rx.scan("a","[")','print rx.replace("a","[","x")','print 1~"1"','print rx.replace("a","a",1)'):
+            with self.subTest(s=s),self.assertRaises(RuntimeError):run(s)
+        with self.assertRaises(evo.EvoSyntax):evo.transpile('print "a"~"a"==true')
+    def test_csv_parse(self):
+        import json
+        self.assertEqual(json.loads(run('print json.stringify(csv.parse("name,age\\nAna,25\\nLuis,30"))')), [{"name":"Ana","age":"25"},{"name":"Luis","age":"30"}])
+        from evo_runtime import csv
+        self.assertEqual(csv.parse('\ufeffname;note\r\nAna;"a; b\r\nc"\r\nLuis;"say ""hi"""\r\n',";"),[{"name":"Ana","note":"a; b\r\nc"},{"name":"Luis","note":'say "hi"'}])
+        self.assertEqual(csv.parse("name,age\r\n\r\n"),[])
+        self.assertEqual(csv.parse(""),[])
+        self.assertEqual(csv.parse('a\r\n""\r\n'),[{"a":""}])
+        for malformed in ('a,a\n1,2','a,\n1,2','a,b\n1','a\n1,2','a\n"unterminated'):
+            with self.subTest(malformed=malformed),self.assertRaises(RuntimeError):csv.parse(malformed)
+        for sep in ('','xx','"','\n','\0'):
+            with self.subTest(sep=sep),self.assertRaises(RuntimeError):csv.parse('a,b',sep)
+    def test_csv_stringify(self):
+        from evo_runtime import csv
+        rows=[{"name":"Ana","note":'x,y\r\nz'},{"name":"Luis","note":'say "hi"'}]
+        self.assertEqual(csv.stringify(rows),'name,note\r\nAna,"x,y\r\nz"\r\nLuis,"say ""hi"""\r\n')
+        self.assertEqual(csv.parse(csv.stringify(rows)),rows)
+        self.assertEqual(csv.stringify([],["name","age"],";"),"name;age\r\n")
+        self.assertEqual(csv.stringify([]),"")
+        self.assertEqual(csv.parse(csv.stringify([{"a":1,"b":True,"c":None,"d":1.5}])),[{"a":"1","b":"true","c":"","d":"1.5"}])
+        for rows,cols in (([{"a":1},{"b":2}],None),([{"a":[] }],None),([{"a":1}],["a","a"]),([{"a":1}],["b"])):
+            with self.subTest(rows=rows,cols=cols),self.assertRaises(RuntimeError):csv.stringify(rows,cols)
+    def test_csv_files(self):
+        from evo_runtime import csv
+        with tempfile.TemporaryDirectory() as temp:
+            path=Path(temp)/"rows.csv"
+            rows=[{"name":"Álvaro","note":"x\ry\r\nz"}]
+            csv.write(path,rows)
+            self.assertEqual(csv.read(path),rows)
+            before=path.read_bytes()
+            with self.assertRaises(RuntimeError):csv.write(path,[{"x":[]}])
+            self.assertEqual(path.read_bytes(),before)
+            path.write_bytes(b"\xef\xbb\xbf"+before)
+            self.assertEqual(csv.read(path),rows)
+    def test_text_standalone(self):
+        with tempfile.TemporaryDirectory() as temp:
+            path=Path(temp)/"program.evo"
+            output=Path(temp)/"program.py"
+            source='rows=csv.parse("a\\n1")\nprint rows\nprint "a1"~"[0-9]+"\nprint rx.scan("a1","[0-9]+")\nprint json.stringify(csv.stringify(rows))'
+            path.write_text(source,encoding="utf-8")
+            compiled=subprocess.run([sys.executable,str(ROOT/"evo.py"),"compile",str(path),"-o",str(output)],capture_output=True,text=True)
+            self.assertEqual(compiled.returncode,0,compiled.stderr)
+            result=subprocess.run([sys.executable,"-I",str(output)],cwd=temp,capture_output=True,text=True)
+            self.assertEqual(result.returncode,0,result.stderr)
+            self.assertEqual(result.stdout,run(source))
+            for invalid in ('print "a"~"["','print csv.parse("a,b\\n1")'):
+                path.write_text(invalid,encoding="utf-8")
+                result=subprocess.run([sys.executable,str(ROOT/"evo.py"),"run",str(path)],capture_output=True,text=True)
+                self.assertEqual(result.returncode,1)
+                self.assertTrue(result.stderr.startswith("EVO:"),result.stderr)
+                self.assertNotIn("Traceback",result.stderr)
 if __name__=="__main__":unittest.main()
