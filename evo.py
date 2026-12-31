@@ -1,4 +1,4 @@
-"""EVO 0.8 experimental: lexer, parser, Python transpiler and run/check CLI."""
+"""EVO 0.9 experimental: lexer, parser, Python transpiler and run/check CLI."""
 import argparse
 import ast
 import keyword
@@ -165,9 +165,34 @@ def split_top(tokens, sep):
         elif depth==0 and t==sep:out.append(tokens[start:i]);start=i+1
     out.append(tokens[start:]);return out
 
+ASSIGNMENTS={"=","+=","-=","*=","/=","++","--"}
+
+def assignment_statement(tokens,line):
+    depth=0
+    for i,token in enumerate(tokens):
+        if token in ("(","[","{"):depth+=1
+        elif token in (")","]","}"):depth-=1
+        elif depth==0 and token in ASSIGNMENTS:
+            target=Expr(tokens[:i],line)
+            name=identifier(target.take(),line)
+            lhs=name
+            while target.peek():
+                target.need("[")
+                index=target.expr()
+                target.need("]")
+                lhs+=f"[{index}]"
+            rhs=tokens[i+1:]
+            if token in ("++","--"):
+                if rhs:target.err("increment and decrement take no value")
+                statement=lhs+(" += 1" if token=="++" else " -= 1")
+            else:
+                statement=f"{lhs} {token} {expression(rhs,line)}"
+            return statement, name if lhs==name else None
+    return None
+
 class Compiler:
     def __init__(self,src):
-        self.lines=[];self.out=[];self.source_lines=[];self.tests=[];self.i=0;self.current_line=0
+        self.lines=[];self.out=[];self.source_lines=[];self.tests=[];self.imports=[];self.exports=set();self.module_lines={};self.i=0;self.current_line=0
         for num,line in enumerate(src.splitlines(),1):
             prefix=line[:len(line)-len(line.lstrip())]
             if "\t" in prefix:raise EvoSyntax(f"Line {num}: use spaces, not tabs")
@@ -190,6 +215,7 @@ class Compiler:
             if head=="fn":
                 if len(t)<5 or t[2]!="(":raise EvoSyntax(f"Line {n}: invalid function")
                 name=identifier(t[1],n)
+                if depth==0 and not name.startswith("_"):self.exports.add(name)
                 try:j=t.index(")",3)
                 except ValueError:raise EvoSyntax(f"Line {n}: missing )")
                 params=[] if j==3 else [identifier(x[0],n) if len(x)==1 else self.bad(n,"invalid parameter") for x in split_top(t[3:j],",")]
@@ -258,19 +284,29 @@ class Compiler:
                 if len(t)!=1:raise EvoSyntax(f"Line {n}: {head} takes no arguments")
                 self.emit(depth,head)
             elif head=="import":
-                if t!=["import","math"]:raise EvoSyntax(f"Line {n}: only import math is supported for now")
-                self.emit(depth,"import math")
+                if len(t) not in (2,4) or (len(t)==4 and t[2]!="as"):
+                    self.bad(n,"use import name or import name as alias")
+                name=identifier(t[1],n)
+                alias=identifier(t[3],n) if len(t)==4 else name
+                if name=="math":
+                    self.emit(depth,"import math"+(f" as {alias}" if alias!="math" else ""))
+                else:
+                    if depth!=0:self.bad(n,"local imports must be at the top level")
+                    self.imports.append((name,n))
+                    self.emit(depth,f"{alias} = _evo_import({name!r})")
             elif head=="const":raise EvoSyntax(f"Line {n}: const is not implemented yet")
-            elif len(t)==2 and t[1] in ("++","--"):
-                self.emit(depth,identifier(head,n)+(" += 1" if t[1]=="++" else " -= 1"))
-            elif len(t)>=3 and t[1] in ("=","+=","-=","*=","/="):
-                self.emit(depth,f"{identifier(head,n)} {t[1]} {expression(t[2:],n)}")
-            else:self.emit(depth,expression(t,n))
+            else:
+                assignment=assignment_statement(t,n)
+                if assignment:
+                    statement,name=assignment
+                    if depth==0 and name and not name.startswith("_"):self.exports.add(name)
+                    self.emit(depth,statement)
+                else:self.emit(depth,expression(t,n))
     def bad(self,n,s):raise EvoSyntax(f"Line {n}: {s}")
     def compile(self):
         if self.lines and self.lines[0][0]!=0:raise EvoSyntax(f"Line {self.lines[0][1]}: program must start without indentation")
         self.block(0,0)
-        header="from evo_runtime import *\nfrom evo_runtime import _evo_iter, _evo_print, _evo_raise, _evo_group, _evo_any, _evo_all, _evo_stats, _evo_freq, _evo_order, _evo_unique, _evo_find, _evo_setop, _evo_zip, _evo_flat, _evo_matmul, _evo_mul, _evo_transpose, _evo_shape, _evo_regex_test, _evo_Exception, _evo_exception_text, _evo_assert_fail, _evo_throws, _evo_recover\n"
+        header="from evo_runtime import *\nfrom evo_runtime import _evo_iter, _evo_print, _evo_raise, _evo_group, _evo_any, _evo_all, _evo_stats, _evo_freq, _evo_order, _evo_unique, _evo_find, _evo_setop, _evo_zip, _evo_flat, _evo_matmul, _evo_mul, _evo_transpose, _evo_shape, _evo_regex_test, _evo_Exception, _evo_exception_text, _evo_assert_fail, _evo_throws, _evo_recover, _evo_module_loader\n"
         source=header+"\n".join(self.out)+"\n"
         try:compile(source,"<generated EVO>","exec")
         except SyntaxError as e:
@@ -279,27 +315,73 @@ class Compiler:
             raise EvoSyntax(f"{location}: {e.msg}") from e
         return source
 
-def transpile(src):return Compiler(src).compile()
-
-def _source_line(exc,compiler,filename):
-    tb=exc.__traceback__
-    line=None
-    while tb:
-        if tb.tb_frame.f_code.co_filename==filename:
-            index=tb.tb_lineno-3
-            if 0<=index<len(compiler.source_lines):line=compiler.source_lines[index]
-        tb=tb.tb_next
-    return line
-
-def _execute(src,filename):
+def _prepare(src,filename=None):
     compiler=Compiler(src)
     code=compiler.compile()
+    if not compiler.imports:return compiler,code
+    if not filename or str(filename).startswith("<"):
+        raise EvoSyntax("Local imports require a source file path.")
+    rootfile=Path(filename).resolve()
+    root=rootfile.parent
+    graph={}
+    visiting=[]
+    def visit(name,line):
+        path=(root/(name+".evo")).resolve()
+        if path.parent!=root:
+            raise EvoSyntax(f"Line {line}: module must be a file in the source directory: {name}")
+        if path==rootfile or name in visiting:
+            raise EvoSyntax(f"Line {line}: circular import: {' -> '.join(visiting+[name])}")
+        if name in graph:return
+        try:text=path.read_text(encoding="utf-8-sig")
+        except OSError as exc:raise EvoSyntax(f"Line {line}: cannot read local module {name}.evo: {exc}") from exc
+        visiting.append(name)
+        try:
+            module=Compiler(text)
+            generated=module.compile()
+            for dep,dep_line in module.imports:visit(dep,dep_line)
+        except EvoSyntax as exc:
+            raise EvoSyntax(f"{name}.evo: {exc}") from exc
+        visiting.pop()
+        label=f"<EVO module {name}.evo>"
+        graph[name]=(generated.split("\n",2)[2],label,sorted(module.exports))
+        compiler.module_lines[label]=module.source_lines
+    for name,line in compiler.imports:visit(name,line)
+    header1,header2,body=code.split("\n",2)
+    bootstrap=f"_evo_import = _evo_module_loader({graph!r}, globals())"
+    code=header1+"\n"+header2+"\n"+bootstrap+"\n"+body
+    compiler.source_lines.insert(0,None)
+    return compiler,code
+
+def transpile(src,filename=None):return _prepare(src,filename)[1]
+
+def _source_location(exc,compiler,filename):
+    tb=exc.__traceback__
+    location=(None,None)
+    while tb:
+        path=tb.tb_frame.f_code.co_filename
+        if path==filename:
+            index=tb.tb_lineno-3
+            if 0<=index<len(compiler.source_lines):location=(None,compiler.source_lines[index])
+        elif path in compiler.module_lines:
+            index=tb.tb_lineno-1
+            lines=compiler.module_lines[path]
+            if 0<=index<len(lines):location=(path[len("<EVO module "):-1],lines[index])
+        tb=tb.tb_next
+    return location
+
+def _source_line(exc,compiler,filename):
+    return _source_location(exc,compiler,filename)[1]
+
+def _execute(src,filename):
+    filename=str(filename)
+    compiler,code=_prepare(src,filename)
     namespace={"__name__":"__main__"}
     try:
         exec(compile(code,filename,"exec"),namespace)
     except Exception as exc:
-        line=_source_line(exc,compiler,filename)
+        path,line=_source_location(exc,compiler,filename)
         if line is not None:exc._evo_source_line=line
+        if path:exc._evo_source_file=path
         raise
     return compiler,namespace
 
@@ -317,8 +399,9 @@ def run_tests(src,filename="<EVO>"):
         try:
             namespace[func]()
         except Exception as exc:
-            line=_source_line(exc,compiler,filename)
+            path,line=_source_location(exc,compiler,filename)
             location=f"Line {line}: " if line is not None and not str(exc).startswith(f"Line {line}:") else ""
+            if path:location=path+": "+location
             print(f"FAIL {name}: {location}{exc}")
         else:
             passed+=1
@@ -337,12 +420,12 @@ def main():
     try:
         src=args.file.read_text(encoding="utf-8-sig")
         if args.command=="run":run(src,str(args.file))
-        elif args.command=="check":transpile(src);print("Valid EVO syntax")
+        elif args.command=="check":transpile(src,str(args.file));print("Valid EVO syntax")
         elif args.command=="test":return run_tests(src,str(args.file))
         else:
             out=args.output or args.file.with_suffix(".py")
             if out.resolve()==args.file.resolve():raise EvoSyntax("Output must not overwrite the EVO source.")
-            code=transpile(src)
+            code=transpile(src,str(args.file))
             runtime=Path(__file__).with_name("evo_runtime.py").read_text(encoding="utf-8")
             body=code.split("\n",2)[2]
             standalone=runtime+"\n\n"+body
@@ -351,6 +434,8 @@ def main():
     except Exception as exc:
         line=getattr(exc,"_evo_source_line",None)
         location=f"Line {line}: " if line is not None and not str(exc).startswith(f"Line {line}:") else ""
+        path=getattr(exc,"_evo_source_file",None)
+        if path:location=path+": "+location
         print(f"EVO: {location}{exc}",file=sys.stderr);return 1
     return 0
 if __name__=="__main__":sys.exit(main())

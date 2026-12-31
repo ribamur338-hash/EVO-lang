@@ -340,4 +340,50 @@ class Tests(unittest.TestCase):
             self.assertEqual(result.returncode,1)
             self.assertIn("EVO: Line 3: division by zero",result.stderr)
             self.assertNotIn("Traceback",result.stderr)
+    def test_indexed_writes(self):
+        self.assertEqual(run('xs=[1,2]\nxs[0]++\nxs[-1]*=3\nxs[1]--\nm={"a":xs}\nm["a"][0]+=4\nm["b"]=8\nprint json.stringify(m)'), '{"a": [6, 5], "b": 8}\n')
+        self.assertEqual(run('calls=[]\nfn idx():\n    calls.append(0)\n    return 0\nxs=[2]\nxs[idx()]+=3\nprint xs\nprint calls'), '[5]\n[0]\n')
+        for src in ('xs[0:1]=[]','f()[0]=1','x.y=1','xs[0]++2','xs[]=2'):
+            with self.subTest(src=src),self.assertRaises(evo.EvoSyntax):evo.transpile(src)
+        with self.assertRaises(IndexError):run('xs=[]\nxs[0]=1')
+        with self.assertRaises(KeyError):run('m={}\nm["a"]++')
+    def module_command(self,root,command,*args):
+        return subprocess.run([sys.executable,str(ROOT/'evo.py'),command,str(root/'main.evo'),*args],cwd=root,capture_output=True,text=True)
+    def test_local_modules(self):
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d)
+            (root/'shared.evo').write_text('print "loaded"\n_private=4\ndata=[1]\nfn twice(x)=>x*2\nfn sum(x)=>x+7')
+            (root/'middle.evo').write_text('import shared as s\nfn f(x)=>s.twice(x)')
+            (root/'main.evo').write_text('import middle\nimport shared as a\nimport shared as b\na.data.append(3)\nprint middle.f(5)\nprint b.data\nprint a["sum"](2)\nprint a._private!?0\nprint middle.s!?0')
+            check=self.module_command(root,'check')
+            self.assertEqual(check.stdout,'Valid EVO syntax\n')
+            result=self.module_command(root,'run')
+            self.assertEqual(result.returncode,0,result.stderr)
+            self.assertEqual(result.stdout,'loaded\n10\n[1, 3]\n9\n0\n0\n')
+            output=root/'standalone.py'
+            result=self.module_command(root,'compile','-o',str(output))
+            self.assertEqual(result.returncode,0,result.stderr)
+            for path in root.glob('*.evo'):path.unlink()
+            result=subprocess.run([sys.executable,'-I',str(output)],cwd=root,capture_output=True,text=True)
+            self.assertEqual(result.returncode,0,result.stderr)
+            self.assertEqual(result.stdout,'loaded\n10\n[1, 3]\n9\n0\n0\n')
+    def test_module_errors(self):
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d)
+            main=root/'main.evo';module=root/'helper.evo'
+            main.write_text('import helper\nprint helper.f()')
+            self.assertIn('cannot read local module helper.evo',self.module_command(root,'check').stderr)
+            module.write_text('import main')
+            self.assertIn('circular import',self.module_command(root,'check').stderr)
+            module.write_text('print @')
+            self.assertIn('helper.evo: Line 1',self.module_command(root,'check').stderr)
+            module.write_text('# comment\nfn f()=>1/0')
+            self.assertIn('helper.evo: Line 2: division by zero',self.module_command(root,'run').stderr)
+            module.write_text('fn f()=>2')
+            main.write_text('import helper\nprint 1/0')
+            self.assertIn('EVO: Line 2: division by zero',self.module_command(root,'run').stderr)
+            main.write_text('if true:\n    import helper')
+            self.assertIn('top level',self.module_command(root,'check').stderr)
+    def test_math_alias(self):
+        self.assertEqual(run('import math as m\nprint m.sqrt(9)'), '3.0\n')
 if __name__=="__main__":unittest.main()

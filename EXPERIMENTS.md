@@ -57,7 +57,7 @@ The project invents instructions deliberately. A proposed instruction may differ
 - `!?` lazy ordinary-error fallback; structured `try/catch/finally`, `assert`, `throws`, unique named top-level `test` blocks and a native CLI runner. Original source line mapping now covers uncaught runtime errors as well as structural syntax.
 - Measured aliases in `benchmark_reliability.py`: `!?` and `??` tie, but select `!?` to distinguish errors from null coalescing; catch/except/recover tie, as do the compared assertion, throws and test spellings.
 - Six recovery and five named test cases (including intentionally failing tests) validated in EVO, Python, JavaScript and Perl. Recovery totals o200k_base/cl100k_base: EVO 139/139, Python 201/201, JavaScript 184/184, Perl 249/249. Tests: EVO 61/61, Python 184/168, JavaScript 156/156, Perl 124/124. Tests compare expected verdict and named-case execution, not exact reporter formatting; standalone scripts include runner boilerplate. No model-generation or repair-token claim.
-- `native_tests/safe.evo` demonstrates positive and negative checks. Tests share module state; typed catches, automatic test discovery and modules are future work.
+- `native_tests/safe.evo` demonstrates positive and negative checks. Tests share module state; typed catches and automatic test discovery remain future work.
 
 ## Candidate backlog (not implemented)
 
@@ -79,3 +79,16 @@ The project invents instructions deliberately. A proposed instruction may differ
 7. Adopt canonical syntax only after resolving conflicts, safety and runtime behavior.
 
 The included benchmark is a first controlled test of six small complete programs, not a general-purpose AI programming leaderboard. Runtime measurements exclude Python compilation and EVO transpilation unless the latter is explicitly reported. In-context learning should be evaluated before attempting fine-tuning or new model training.
+
+
+## Adopted in 0.9
+
+- Local modules use familiar `import name [as alias]`. In lexical-only tests
+  `import helper` and `use helper` both cost two tokens, with alias forms
+  both four; familiarity wins ties.
+- Indexed writes use existing assignment operators. `xs[i]++`,
+  `xs[i]+=1`, and hypothetical `inc(xs,i)` all cost four tokens on both
+  tokenizers in isolation. Keep existing operators; no new synonym.
+- Eight complete cases (five mutation, three multi-file) validated on three
+  runtimes. See benchmark_modules.py. Package resolution, typed module
+  interfaces, and held-out AI evaluation remain future work.

@@ -1,4 +1,4 @@
-# EVO 0.8 — coding-agent language guide
+# EVO 0.9 — coding-agent language guide
 
 ## Contract
 
@@ -34,7 +34,38 @@ print x>0?1:0
 - Ternary `condition?yes:no` evaluates only the selected branch.
 - Indexing uses zero-based Python indices; negative indices and simple slices work.
 - Maps: strings/numbers and other Python-hashable keys. Lists and maps are mutable.
-- No assignment to a subscript or field in this release. Use `xs.append(x)` for appending.
+- Indexed targets support `=`, `+=`, `-=`, `*=`, `/=`, `++`, `--` on lists and maps (including nested subscripts), rooted at a variable name. For example, `m["a"][0]++`. Negative list indices work; map assignment may create a key, but augmented assignment requires an existing entry. Slice and field assignment are not supported. Use `xs.append(x)` for appending.
+
+## Local modules (0.9)
+
+In the same directory as the entry point, create `pricing.evo`:
+
+```evo
+rate=2
+fn cost(x)=>x*rate
+```
+
+Then in `main.evo`:
+
+```evo
+import pricing as p
+print p.cost(5)
+```
+
+Run `python evo.py run main.evo`. Local imports must be top-level and use a
+single identifier; file extensions, paths and dotted package names are not
+supported. The loader checks dependencies before execution and caches each
+module by name for that execution. Cycles are errors. Only direct top-level
+function and variable declarations whose names do not start with underscore
+are exported; imported aliases and test names are not exports. Assignments
+inside control-flow blocks alone do not declare exports. Access exports with
+`p.cost` or `p["cost"]`; use bracket access for names that overlap canonical
+EVO collection operations (for example `p["sum"](x)`). Module bindings are
+read-only, but exported lists/maps may be mutated through aliases. The
+`math` name remains reserved for the built-in Python math module. The compiler
+embeds the dependency graph into standalone output; no source files are
+needed to run that output. Native tests run only in the entry file, not its
+dependencies. Imports execute trusted code and are not isolation.
 
 ## Numeric arrays (0.6)
 
@@ -200,7 +231,7 @@ The runtime currently relies on ordinary Python types and built-in functions. To
 
 ## Explicitly not supported
 
-Do not emit `const` declarations, ambiguous BASIC equality with `=`, class declarations, explicit lambda syntax, function type annotations, f-strings, general comprehensions, async/await, typed catches, arbitrary import, standalone modules, or indexed writes. No source-level GUI, HTTP server or database API. These are future design candidates.
+Do not emit `const` declarations, ambiguous BASIC equality with `=`, class declarations, explicit lambda syntax, function type annotations, f-strings, general comprehensions, async/await, typed catches, arbitrary Python imports, package imports, field assignment, or slice assignment. No source-level GUI, HTTP server or database API. These are future design candidates.
 
 ## Agent validation loop
 

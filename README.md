@@ -1,6 +1,6 @@
 # EVO — experimental AI-first programming language
 
-**Milestone 0.8 (error recovery and native tests).**
+**Milestone 0.9 (local modules and indexed writes).**
 
 EVO is designed to minimize end-to-end software development time for language models, not merely source length. The language changes in response to token counts, executable correctness, generation reliability and runtime measurements.
 
@@ -22,12 +22,20 @@ The last command needs `tiktoken` (install using `python -m pip install tiktoken
 
 **Trust boundary:** EVO executes transpiled Python in the current process or as a standalone Python file. It is not a secure sandbox. Run only trusted source code. Generated programs have ordinary user-level filesystem privileges.
 
+## Changes in 0.9
+
+- Added local modules: `import pricing` and `import pricing as p` load sibling `pricing.evo`. Repeated imports share one module instance per execution; the compiler checks the dependency graph before running and rejects circular imports. Standalone compilation embeds dependencies.
+- Added indexed writes such as `xs[0]++`, `stock["tea"]-=2`, and `m["items"][1]=5`. Index expressions in augmented assignments are evaluated once.
+- Run `python evo.py run projects/inventory/main.evo` for a multi-file example and `python benchmark_modules.py` for actual token counts and executable comparisons. All 24 executions matched. Both encodings (o200k_base and cl100k_base) gave the same totals: indexed writes EVO 88, Python 106, JavaScript 99; modules EVO 69, Python 73, JavaScript 91. All source files and output formatting code are counted; this is a small selected corpus, not a general model-performance claim.
+- Added `evaluation/` with four pilot tasks and an offline candidate evaluator. It separates source tokens, optional actual provider generation/repair counters, correctness and runtime. No AI model has been evaluated yet.
+- Local modules have a flat directory layout, no package manager, no wildcard imports or automatic test discovery. Exported names are top-level direct assignments and functions not starting with underscore. Imports are not automatically re-exported. Read-only module bindings may reference mutable lists/maps. Import math remains supported. See AI_GUIDE.md.
+
 ## Changes in 0.8
 
 - Added `!?` (lazy error fallback), `try/catch/finally`, `assert`, `throws`, and named native test blocks. `python evo.py test path.evo` runs tests with pass/fail reports and a nonzero failure exit status.
 - Uncaught runtime errors now map generated Python frames to original EVO source lines. Assertions remain active in optimized Python and test bodies are not run during normal execution.
 - Run `python benchmark_reliability.py` with tiktoken, Node.js and Perl. All 44 executions had the expected output or test verdict, including intentionally failed cases. Recovery totals o200k_base/cl100k_base: EVO 139/139; Python 201/201; JavaScript 184/184; Perl 249/249. Tests: EVO 61/61; Python 184/168; JavaScript 156/156; Perl 124/124. Test-runner setup is included; no AI repair-token measurement yet.
-- Added `examples/recovery.evo` with paired Python reference and `native_tests/safe.evo`. Native tests share global state; typed catches and modules remain future work.
+- Added `examples/recovery.evo` with paired Python reference and `native_tests/safe.evo`. Native tests share global state; typed catches remain future work.
 
 ## Changes in 0.7
 

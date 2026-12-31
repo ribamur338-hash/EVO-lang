@@ -304,6 +304,34 @@ class _evo_Rx:
         return _evo_regex_compile(text,pattern).sub(lambda match:replacement,text)
 
 rx=_evo_Rx()
+class _evo_Module:
+    def __init__(self,exports):self._evo_exports=exports
+    def __getitem__(self,key):return self._evo_exports[key]
+    def __getattr__(self,key):
+        try:return self._evo_exports[key]
+        except KeyError:raise AttributeError(f"module does not export {key!r}") from None
+
+def _evo_module_loader(graph,scope):
+    base=scope.copy()
+    cache={}
+    loading=_evo_builtins.set()
+    def load(name):
+        if name in cache:return cache[name]
+        if name in loading:raise EvoError(f"circular module import: {name}")
+        if name not in graph:raise EvoError(f"unknown local module: {name}")
+        loading.add(name)
+        body,filename,exports=graph[name]
+        namespace=base.copy()
+        namespace["__name__"]=name
+        namespace["_evo_import"]=load
+        try:
+            _evo_builtins.exec(_evo_builtins.compile(body,filename,"exec"),namespace)
+            module=_evo_Module({key:namespace[key] for key in exports if key in namespace})
+            cache[name]=module
+            return module
+        finally:loading.remove(name)
+    return load
+
 def _evo_raise(value): raise EvoError(str(value))
 def _evo_text(value):
     if value is None: return "null"
