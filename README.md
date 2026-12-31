@@ -1,6 +1,6 @@
 # EVO — experimental AI-first programming language
 
-**Milestone 0.5 (ordered set algebra and collection composition).**
+**Milestone 0.6 (numeric vectors and matrices).**
 
 EVO is designed to minimize end-to-end software development time for language models, not merely source length. The language changes in response to token counts, executable correctness, generation reliability and runtime measurements.
 
@@ -20,6 +20,13 @@ Extract this archive, then open a terminal in its root:
 The last command needs `tiktoken` (install using `python -m pip install tiktoken`). It creates `evo_full_program_results.json`. Without it, `python benchmark.py` measures characters, output equality and local runtime instead.
 
 **Trust boundary:** EVO executes transpiled Python in the current process or as a standalone Python file. It is not a secure sandbox. Run only trusted source code. Generated programs have ordinary user-level filesystem privileges.
+
+## Changes in 0.6
+
+- Added `@` (dot and matrix product), `.*` (elementwise/scalar multiplication), `.T` (transpose), and `.shape` (dimensions). Native numeric lists, no NumPy dependency.
+- Validates numeric values, rectangular shape and matching dimensions. Exact integer arithmetic; floating-point products and dot sums use exact rational accumulation followed by one rounding step.
+- Run `python benchmark_matrix.py` with tiktoken, NumPy and Node.js. All 48 executions across EVO, pure Python, NumPy and JavaScript matched expected outputs. Totals o200k_base/cl100k_base: EVO 230/230; Python 344/344; NumPy 354/354; JavaScript 470/470.
+- Added `examples/linear.evo` with paired Python reference. Selected small integer cases measure source tokens; these are neither BLAS speed nor model-generation benchmarks.
 
 ## Changes in 0.5
 
@@ -62,7 +69,7 @@ The last command needs `tiktoken` (install using `python -m pip install tiktoken
 | 0.1 Grammar and execution | Dedicated lexer, Pratt expression compiler, indentation-based statements, diagnostics, run/check CLI | Full formal grammar, static type checker, independent AST interpreter |
 | 0.2 Standard library | Lists/maps, aggregation, text/JSON files, standard numeric functions, math | Networking, GUI, databases, concurrency, package system |
 | 0.3 Transpiler and optimization | Standalone Python output, half-open ranges, guarded fused aggregation | Native compiler, optimizer passes, source maps, performance guarantees |
-| 0.4 Comparisons | Eight complete executable programs, paired Python references, twenty-nine test methods, optional token counts | Blind model evaluations, larger programs, hidden tests, other runtimes |
+| 0.4 Comparisons | Nine complete executable programs, paired Python references, thirty-three test methods, optional token counts | Blind model evaluations, larger programs, hidden tests, other runtimes |
 
 ## First program
 
@@ -93,6 +100,7 @@ Output:
 - `benchmark_data.py`: four-language data-operation comparison and lexical candidates.
 - `benchmark_collections.py`: sorting, deduplication and search comparisons including Perl.
 - `benchmark_sets.py`: ordered set algebra, pairing and flattening comparisons.
+- `benchmark_matrix.py`: numeric array comparisons including NumPy.
 - `AGENTS.md`: lightweight instructions for coding agents.
 - `LICENSE`: MIT license.
 

@@ -38,6 +38,13 @@ The project invents instructions deliberately. A proposed instruction may differ
 - 18 complete JSON-output programs validated in EVO, Python, JavaScript and Perl. Totals o200k_base/cl100k_base: EVO 350/348; Python 677/675; JavaScript 556/555; Perl 979/975. The common set fixtures use homogeneous integer/text values; language equality rules differ outside that domain. No claim of universal superiority or faster model generation.
 - Added a composed access-list workflow combining flatten, intersection, difference, union and zip.
 
+## Adopted in 0.6
+
+- Numeric vectors/matrices with `@`, `.*`, `.T` and `.shape`.
+- Measured aliases in `benchmark_matrix.py`. Matrix-product and elementwise variants using overloaded `*` save one token per example but conflict with existing repetition and with one another; choose distinct `@` and `.*` (Python/NumPy and MATLAB/Julia inspired). A postfix apostrophe saves one token per transpose example but conflicts with string lexing; choose `.T`. Other leading spellings tie the selected syntax. Alternatives are lexical-only.
+- 12 complete numeric-output programs validated in EVO, pure Python, NumPy and JavaScript. Token totals o200k_base/cl100k_base: EVO 230/230; Python 344/344; NumPy 354/354; JavaScript 470/470. Includes literal setup and imports. Finite small integer fixtures are JSON-compatible when printed; equality outside this domain is not assumed. No BLAS/runtime speed or AI-generation claim.
+- Added a composed unit-cost matrix example and tested shape, exact integer arithmetic, floating-point cancellation and incompatible inputs.
+
 ## Candidate backlog (not implemented)
 
 | Candidate | Intended semantics | Required validation |

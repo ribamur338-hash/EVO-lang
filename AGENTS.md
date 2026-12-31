@@ -20,6 +20,8 @@ syntax belongs in EXPERIMENTS.md until implemented and tested.
   include equal-key stability, empty inputs and short-circuit tests.
 - Run `python benchmark_sets.py` for set algebra and collection composition;
   verify duplicate handling, operand order, precedence, equality and empty inputs.
+- Run `python benchmark_matrix.py` for matrix operations; verify dimensions,
+  empty vectors, numeric precision and shared-domain reference semantics.
 - Measure correctness, total generated tokens, repair attempts and runtime
   separately. Do not make broad performance claims from small samples.
 - Maintain documentation in English and prefer one canonical syntax per

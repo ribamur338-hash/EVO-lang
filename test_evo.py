@@ -68,7 +68,7 @@ class Tests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp:
             path=Path(temp)/"program.evo"
             output=Path(temp)/"program.py"
-            source="fn square(x)=>x*x\nprint [1,2,3].sum(square(it))\nprint !1==2\nprint [1,2].group(it%2)\nprint [1,2].any(it>1)\nprint [1,2].all(it>0)\nprint [1,2].stats\nprint [1,2,1].freq\nprint [2,1].asc\nprint [1,2].desc\nprint [1,2,1].unique\nprint [1,2].find(it==2)\nprint [1]|[2]\nprint [1,2]\\[2]\nprint [1].zip([2])\nprint [[1],2].flat"
+            source="fn square(x)=>x*x\nprint [1,2,3].sum(square(it))\nprint !1==2\nprint [1,2].group(it%2)\nprint [1,2].any(it>1)\nprint [1,2].all(it>0)\nprint [1,2].stats\nprint [1,2,1].freq\nprint [2,1].asc\nprint [1,2].desc\nprint [1,2,1].unique\nprint [1,2].find(it==2)\nprint [1]|[2]\nprint [1,2]\\[2]\nprint [1].zip([2])\nprint [[1],2].flat\nprint [1,2]@[3,4]\nprint [[1,2],[3,4]].T\nprint [1,2].shape\nprint [1,2].*3"
             path.write_text(source,encoding="utf-8")
             compiled=subprocess.run([sys.executable,str(ROOT/"evo.py"),"compile",str(path),"-o",str(output)],capture_output=True,text=True)
             self.assertEqual(compiled.returncode,0,compiled.stderr)
@@ -199,4 +199,32 @@ class Tests(unittest.TestCase):
             for op,value in expected.items():self.assertEqual(_evo_setop(iter(a),iter(b),op),value)
             self.assertEqual(_evo_zip(iter(a),iter(b)),[list(x) for x in zip(a,b)])
         self.assertEqual(_evo_flat(iter([[1],2,[[3]],[]])),[1,2,[3]])
+    def test_matmul(self):
+        self.assertEqual(run('print [1,2,3]@[4,5,6]\nprint [[1,2],[3,4]]@[5,6]\nprint [1,2]@[[3,4],[5,6]]\nprint [[1,2],[3,4]]@[[2,0],[1,2]]'), '32\n[17, 39]\n[13, 16]\n[[4, 4], [10, 8]]\n')
+        self.assertEqual(run('print []@[]\nprint [[],[]]@[]\nprint [[1,2]]@[[],[]]\nprint [1,2]@[[],[]]'), '0\n[0, 0]\n[[]]\n[]\n')
+        self.assertEqual(run('print [9007199254740993]@[2]\nprint [1e16,1.0,-1e16]@[1,1,1]\nprint 1+([1,2]@[3,4])*2'), '18014398509481986\n1.0\n23\n')
+        for src in ('print [1]@[1,2]','print [[1],[2,3]]@[1]','print 1@[2]','print [true]@[1]','print [float("inf")]@[1]','print [1e308]@[1e308]'):
+            with self.subTest(src=src),self.assertRaises((RuntimeError,OverflowError)):
+                run(src)
+    def test_transpose_shape(self):
+        self.assertEqual(run('print [[1,2,3],[4,5,6]].T\nprint [1,2].T\nprint [[1,2,3],[4,5,6]].shape\nprint [[],[]].shape\nprint [].shape\nprint 3.shape'), '[[1, 4], [2, 5], [3, 6]]\n[1, 2]\n[2, 3]\n[2, 0]\n[0]\n[]\n')
+        self.assertEqual(run('a=[[1,2],[3,4]]\nprint a.T.T\nprint a'), '[[1, 2], [3, 4]]\n[[1, 2], [3, 4]]\n')
+        for src in ('print [[],[]].T','print [[1],[2,3]].shape','print [[[1]]].shape','print [1,[2]].shape'):
+            with self.subTest(src=src),self.assertRaises(RuntimeError):run(src)
+    def test_elementwise(self):
+        self.assertEqual(run('print [1,2].*[3,4]\nprint [[1,2],[3,4]].*[[2,0],[1,2]]\nprint [[1,2],[3,4]].*2\nprint 2.*[1,2]\nprint [1,2]*2\nprint 2.*3\nprint [].*2'), '[3, 8]\n[[2, 0], [3, 8]]\n[[2, 4], [6, 8]]\n[2, 4]\n[1, 2, 1, 2]\n6\n[]\n')
+        for src in ('print [1,2].*[1]','print [[1,2]].*[1,2]','print [true].*2','print [1e308].*1e308'):
+            with self.subTest(src=src),self.assertRaises((RuntimeError,OverflowError)):run(src)
+    def test_matrix_reference(self):
+        import random
+        from evo_runtime import _evo_matmul,_evo_mul,_evo_transpose
+        rng=random.Random(338)
+        for m,k,n in ((1,1,1),(2,3,4),(5,2,3)):
+            a=[[rng.randrange(-9,10) for _ in range(k)] for _ in range(m)]
+            b=[[rng.randrange(-9,10) for _ in range(n)] for _ in range(k)]
+            expected=[[sum(a[i][r]*b[r][j] for r in range(k)) for j in range(n)] for i in range(m)]
+            self.assertEqual(_evo_matmul(a,b),expected)
+            self.assertEqual(_evo_transpose(_evo_transpose(a)),a)
+            self.assertEqual(_evo_mul(a,2),[[2*x for x in r] for r in a])
+        with self.assertRaises(RuntimeError):_evo_matmul([[1,2]],[[1,2]])
 if __name__=="__main__":unittest.main()

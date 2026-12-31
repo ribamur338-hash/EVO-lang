@@ -1,4 +1,4 @@
-# EVO 0.5 — coding-agent language guide
+# EVO 0.6 — coding-agent language guide
 
 ## Contract
 
@@ -35,6 +35,21 @@ print x>0?1:0
 - Indexing uses zero-based Python indices; negative indices and simple slices work.
 - Maps: strings/numbers and other Python-hashable keys. Lists and maps are mutable.
 - No assignment to a subscript or field in this release. Use `xs.append(x)` for appending.
+
+## Numeric arrays (0.6)
+
+Use native scalars, vectors (one-dimensional lists) and rectangular matrices (lists of equal-length rows of numbers). Values must be finite integers or floats, not booleans. Arrays are validated before an operation; ragged, higher-rank or incompatible inputs raise runtime errors. No NumPy dependency is required.
+
+| EVO | Meaning |
+|---|---|
+| `a@b` | Vector dot product, matrix-vector/vector-matrix product, or matrix multiplication |
+| `a.*b` | Elementwise product of equal-shaped arrays, or scalar multiplication on either side |
+| `a.T` | Transpose matrix; new copy of vector; unchanged scalar |
+| `a.shape` | Shape list: scalar [], vector [n], matrix [rows,cols] |
+
+`@` and `.*` have the same precedence and left association as multiplication. Ordinary `*` remains numeric multiplication or Python-style repetition; no implicit array broadcasting except scalars. Matrix multiplication contracts matching inner dimensions and does not mutate operands. Empty vector dot empty vector is 0. The empty list represents a vector of length 0, so transposing a nonzero-row, zero-column matrix is rejected (its transposed shape cannot be represented). Matrix products with zero output columns produce empty rows.
+
+Integer-only products and sums are exact. When a float participates, products and dot-product accumulations use the exact binary rational inputs, rounding once to float; unrepresentable finite results raise overflow. This may cost execution time compared to numerical libraries. It is not a BLAS or tensor engine. Use parentheses for clarity.
 
 ## Ordered set algebra
 

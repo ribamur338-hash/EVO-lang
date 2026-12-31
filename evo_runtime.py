@@ -94,6 +94,80 @@ def _evo_flat(values):
             result.append(value)
     return result
 
+def _evo_number(value):
+    kind=_evo_builtins.type(value)
+    if kind not in (_evo_builtins.int,_evo_builtins.float) or (kind is _evo_builtins.float and not _evo_isfinite(value)):
+        raise EvoError("array operations require finite numeric scalars, not booleans")
+    return kind
+
+def _evo_shape(value):
+    if not _evo_builtins.isinstance(value,_evo_builtins.list):
+        _evo_number(value)
+        return []
+    size=_evo_builtins.len(value)
+    if not size:
+        return [0]
+    if _evo_builtins.isinstance(value[0],_evo_builtins.list):
+        cols=_evo_builtins.len(value[0])
+        for row in value:
+            if not _evo_builtins.isinstance(row,_evo_builtins.list) or _evo_builtins.len(row)!=cols:
+                raise EvoError("matrix must be rectangular")
+            for item in row:_evo_number(item)
+        return [size,cols]
+    for item in value:_evo_number(item)
+    return [size]
+
+def _evo_transpose(value):
+    shape=_evo_shape(value)
+    if not shape:return value
+    if _evo_builtins.len(shape)==1:return value.copy()
+    if shape[1]==0:
+        raise EvoError("cannot represent a zero-row matrix with nonzero columns")
+    return [_evo_builtins.list(col) for col in _evo_builtins.zip(*value)]
+
+def _evo_product(a,b):
+    if _evo_builtins.type(a) is _evo_builtins.float or _evo_builtins.type(b) is _evo_builtins.float:
+        return _evo_fraction(a)*_evo_fraction(b)
+    return a*b
+
+def _evo_round_number(value):
+    return _evo_builtins.float(value) if _evo_builtins.isinstance(value,_evo_fraction) else value
+
+def _evo_dot(a,b):
+    total=0
+    for x,y in _evo_builtins.zip(a,b):
+        total+=_evo_product(x,y)
+    return _evo_round_number(total)
+
+def _evo_matmul(a,b):
+    sa,sb=_evo_shape(a),_evo_shape(b)
+    if not sa or not sb:
+        raise EvoError("@ requires a vector or matrix on both sides")
+    if sa[-1]!=sb[0]:
+        raise EvoError("@ dimension mismatch")
+    if _evo_builtins.len(sa)==1 and _evo_builtins.len(sb)==1:
+        return _evo_dot(a,b)
+    if _evo_builtins.len(sb)==1:
+        return [_evo_dot(row,b) for row in a]
+    cols=_evo_builtins.list(_evo_builtins.zip(*b))
+    if _evo_builtins.len(sa)==1:
+        return [_evo_dot(a,col) for col in cols]
+    return [[_evo_dot(row,col) for col in cols] for row in a]
+
+def _evo_mul(a,b):
+    sa,sb=_evo_shape(a),_evo_shape(b)
+    if sa and sb and sa!=sb:
+        raise EvoError(".* requires matching shapes or a scalar")
+    def multiply(x,y):
+        if _evo_builtins.isinstance(x,_evo_builtins.list):
+            if _evo_builtins.isinstance(y,_evo_builtins.list):
+                return [multiply(u,v) for u,v in _evo_builtins.zip(x,y)]
+            return [multiply(u,y) for u in x]
+        if _evo_builtins.isinstance(y,_evo_builtins.list):
+            return [multiply(x,v) for v in y]
+        return _evo_round_number(_evo_product(x,y))
+    return multiply(a,b)
+
 # Bind the builtins independently of user variables. Generators stay lazy.
 _evo_any=any
 _evo_all=all

@@ -1,0 +1,7 @@
+units=[[2,3,1],[1,0,4]]
+prices=[10,20,5]
+costs=units@prices
+print costs
+print costs.*2
+print units.T
+print units.shape
