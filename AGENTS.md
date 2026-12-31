@@ -24,6 +24,9 @@ syntax belongs in EXPERIMENTS.md until implemented and tested.
   empty vectors, numeric precision and shared-domain reference semantics.
 - Run `python benchmark_text.py` for text and CSV; check malformed inputs,
   quoting, Unicode, literal replacement and file round trips.
+- Run `python benchmark_reliability.py` for error recovery and named tests;
+  verify lazy evaluation, failure verdicts and original source lines.
+- Run `python evo.py test native_tests/safe.evo` for native EVO checks.
 - Measure correctness, total generated tokens, repair attempts and runtime
   separately. Do not make broad performance claims from small samples.
 - Maintain documentation in English and prefer one canonical syntax per

@@ -11,6 +11,26 @@ from math import isfinite as _evo_isfinite
 import builtins as _evo_builtins
 
 class EvoError(RuntimeError): pass
+class EvoAssertion(EvoError): pass
+_evo_Exception=Exception
+
+def _evo_exception_text(exc):
+    return _evo_builtins.str(exc)
+
+def _evo_assert_fail(line,message):
+    raise EvoAssertion(f"Line {line}: assertion failed: {message}")
+
+def _evo_throws(action,line,description):
+    try:
+        action()
+    except _evo_Exception:
+        return
+    raise EvoAssertion(f"Line {line}: expected an error: {description}")
+
+def _evo_recover(action,fallback):
+    try:return action()
+    except _evo_Exception:return fallback()
+
 
 def _evo_iter(value):
     if isinstance(value, bool):

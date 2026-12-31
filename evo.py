@@ -1,4 +1,4 @@
-"""EVO 0.7 experimental: lexer, parser, Python transpiler and run/check CLI."""
+"""EVO 0.8 experimental: lexer, parser, Python transpiler and run/check CLI."""
 import argparse
 import ast
 import keyword
@@ -10,12 +10,12 @@ from pathlib import Path
 class EvoSyntax(Exception): pass
 
 # Range is deliberately a separate token: 0..10 is not a float.
-TOKEN = re.compile(r'''\s+|\#.*|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\d+(?:\.(?!\.)\d+)?(?:[eE][+-]?\d+)?|[A-Za-z_][A-Za-z_0-9]*|=>|\.\*|\.\.|\+\+|--|\+=|-=|\*=|/=|==|!=|<=|>=|\*\*|//|[()\[\]{}.,:;?+*/%<>=!&|~^@\\-]''')
+TOKEN = re.compile(r'''\s+|\#.*|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\d+(?:\.(?!\.)\d+)?(?:[eE][+-]?\d+)?|[A-Za-z_][A-Za-z_0-9]*|=>|\.\*|\.\.|\+\+|--|\+=|-=|\*=|/=|==|!=|!\?|<=|>=|\*\*|//|[()\[\]{}.,:;?+*/%<>=!&|~^@\\-]''')
 NAME = re.compile(r"[A-Za-z_][A-Za-z_0-9]*\Z")
-RESERVED = set("fn print null true false and or not if else elif for in while break continue return raise import it const".split())
+RESERVED = set("fn print null true false and or not if else elif for in while break continue return raise import it const try catch finally assert throws test".split())
 SET_OPS={"|":"union","&":"intersection","^":"symmetric","\\":"difference"}
 COMPARISONS = {"in","==","!=","<",">","<=",">=","~"}
-OPS = {"or":10,"and":20,"in":30,"~":30,"==":30,"!=":30,"<":30,">":30,"<=":30,">=":30,"|":31,"^":32,"&":33,"\\":33,"..":35,"+":40,"-":40,"*":50,"@":50,".*":50,"/":50,"//":50,"%":50,"**":60}
+OPS = {"!?":7,"or":10,"and":20,"in":30,"~":30,"==":30,"!=":30,"<":30,">":30,"<=":30,">=":30,"|":31,"^":32,"&":33,"\\":33,"..":35,"+":40,"-":40,"*":50,"@":50,".*":50,"/":50,"//":50,"%":50,"**":60}
 
 def lex(text, lineno):
     pos=0; tokens=[]
@@ -141,8 +141,9 @@ class Expr:
                 if compared:self.err("chained comparisons are not supported; use and")
                 compared=True
             self.take()
-            rhs=self.expr(p if tok=="**" else p+1,stop)
-            if tok in SET_OPS:lhs=f"_evo_setop({lhs}, {rhs}, {SET_OPS[tok]!r})"
+            rhs=self.expr(p if tok in ("**","!?") else p+1,stop)
+            if tok=="!?":lhs=f"_evo_recover(lambda: {lhs}, lambda: {rhs})"
+            elif tok in SET_OPS:lhs=f"_evo_setop({lhs}, {rhs}, {SET_OPS[tok]!r})"
             elif tok=="~":lhs=f"_evo_regex_test({lhs}, {rhs})"
             elif tok=="@":lhs=f"_evo_matmul({lhs}, {rhs})"
             elif tok==".*":lhs=f"_evo_mul({lhs}, {rhs})"
@@ -166,7 +167,7 @@ def split_top(tokens, sep):
 
 class Compiler:
     def __init__(self,src):
-        self.lines=[];self.out=[];self.source_lines=[];self.i=0;self.current_line=0
+        self.lines=[];self.out=[];self.source_lines=[];self.tests=[];self.i=0;self.current_line=0
         for num,line in enumerate(src.splitlines(),1):
             prefix=line[:len(line)-len(line.lstrip())]
             if "\t" in prefix:raise EvoSyntax(f"Line {num}: use spaces, not tabs")
@@ -208,6 +209,46 @@ class Compiler:
                     s="else:"
                 else:s=f"{head} {expression(t[1:-1],n)}:"
                 self.emit(depth,s);self.suite(depth+1,indent)
+            elif head=="try":
+                if t!=["try",":"]:self.bad(n,"use try:")
+                self.emit(depth,"try:");self.suite(depth+1,indent)
+                handlers=0
+                if self.i<len(self.lines) and self.lines[self.i][0]==indent and self.lines[self.i][2][0]=="catch":
+                    _,line,clause=self.lines[self.i];self.i+=1;self.current_line=line
+                    if clause==["catch",":"]:
+                        self.emit(depth,"except _evo_Exception:")
+                    elif len(clause)==3 and clause[-1]==":":
+                        name=identifier(clause[1],line)
+                        self.emit(depth,"except _evo_Exception as _evo_exc:")
+                        self.emit(depth+1,f"{name} = _evo_exception_text(_evo_exc)")
+                    else:self.bad(line,"use catch: or catch name:")
+                    self.suite(depth+1,indent);handlers+=1
+                if self.i<len(self.lines) and self.lines[self.i][0]==indent and self.lines[self.i][2][0]=="finally":
+                    _,line,clause=self.lines[self.i];self.i+=1;self.current_line=line
+                    if clause!=["finally",":"]:self.bad(line,"use finally:")
+                    self.emit(depth,"finally:");self.suite(depth+1,indent);handlers+=1
+                if not handlers:self.bad(n,"try requires catch or finally")
+                if self.i<len(self.lines) and self.lines[self.i][0]==indent and self.lines[self.i][2][0]=="else":
+                    self.bad(self.lines[self.i][1],"try does not support else")
+            elif head in ("catch","finally"):
+                self.bad(n,f"unexpected {head}; attach it to try")
+            elif head=="assert":
+                parts=split_top(t[1:],",")
+                if len(parts)>2 or not parts[0]:self.bad(n,"use assert condition or assert condition, message")
+                condition=expression(parts[0],n)
+                message=expression(parts[1],n) if len(parts)==2 else repr(" ".join(parts[0]))
+                self.emit(depth,f"if not ({condition}): _evo_assert_fail({n}, {message})")
+            elif head=="throws":
+                value=expression(t[1:],n)
+                self.emit(depth,f"_evo_throws(lambda: {value}, {n}, {' '.join(t[1:])!r})")
+            elif head=="test":
+                if depth!=0:self.bad(n,"test blocks must be at the top level")
+                if len(t)!=3 or t[-1]!=":":self.bad(n,"use test name:")
+                name=identifier(t[1],n)
+                if any(old==name for old,_ in self.tests):self.bad(n,f"duplicate test name: {name}")
+                func=f"_evo_test_{len(self.tests)}"
+                self.tests.append((name,func))
+                self.emit(depth,f"def {func}():");self.suite(depth+1,indent)
             elif head=="print":
                 args=[] if len(t)==1 else [expression(x,n) for x in split_top(t[1:],",")]
                 self.emit(depth,f"_evo_print({', '.join(args)})")
@@ -229,7 +270,7 @@ class Compiler:
     def compile(self):
         if self.lines and self.lines[0][0]!=0:raise EvoSyntax(f"Line {self.lines[0][1]}: program must start without indentation")
         self.block(0,0)
-        header="from evo_runtime import *\nfrom evo_runtime import _evo_iter, _evo_print, _evo_raise, _evo_group, _evo_any, _evo_all, _evo_stats, _evo_freq, _evo_order, _evo_unique, _evo_find, _evo_setop, _evo_zip, _evo_flat, _evo_matmul, _evo_mul, _evo_transpose, _evo_shape, _evo_regex_test\n"
+        header="from evo_runtime import *\nfrom evo_runtime import _evo_iter, _evo_print, _evo_raise, _evo_group, _evo_any, _evo_all, _evo_stats, _evo_freq, _evo_order, _evo_unique, _evo_find, _evo_setop, _evo_zip, _evo_flat, _evo_matmul, _evo_mul, _evo_transpose, _evo_shape, _evo_regex_test, _evo_Exception, _evo_exception_text, _evo_assert_fail, _evo_throws, _evo_recover\n"
         source=header+"\n".join(self.out)+"\n"
         try:compile(source,"<generated EVO>","exec")
         except SyntaxError as e:
@@ -240,15 +281,56 @@ class Compiler:
 
 def transpile(src):return Compiler(src).compile()
 
+def _source_line(exc,compiler,filename):
+    tb=exc.__traceback__
+    line=None
+    while tb:
+        if tb.tb_frame.f_code.co_filename==filename:
+            index=tb.tb_lineno-3
+            if 0<=index<len(compiler.source_lines):line=compiler.source_lines[index]
+        tb=tb.tb_next
+    return line
+
+def _execute(src,filename):
+    compiler=Compiler(src)
+    code=compiler.compile()
+    namespace={"__name__":"__main__"}
+    try:
+        exec(compile(code,filename,"exec"),namespace)
+    except Exception as exc:
+        line=_source_line(exc,compiler,filename)
+        if line is not None:exc._evo_source_line=line
+        raise
+    return compiler,namespace
+
 def run(src,filename="<EVO>"):
-    code=transpile(src)
     # EVO executes generated Python. This is NOT a security sandbox.
-    exec(compile(code,filename,"exec"),{"__name__":"__main__"})
+    _execute(src,filename)
+
+def run_tests(src,filename="<EVO>"):
+    compiler,namespace=_execute(src,filename)
+    if not compiler.tests:
+        print("No EVO tests found.")
+        return 1
+    passed=0
+    for name,func in compiler.tests:
+        try:
+            namespace[func]()
+        except Exception as exc:
+            line=_source_line(exc,compiler,filename)
+            location=f"Line {line}: " if line is not None and not str(exc).startswith(f"Line {line}:") else ""
+            print(f"FAIL {name}: {location}{exc}")
+        else:
+            passed+=1
+            print(f"PASS {name}")
+    total=len(compiler.tests)
+    print(f"{passed}/{total} tests passed.")
+    return 0 if passed==total else 1
 
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
     sub=parser.add_subparsers(dest="command",required=True)
-    for name in ("run","check","compile"):
+    for name in ("run","check","compile","test"):
         p=sub.add_parser(name);p.add_argument("file",type=Path)
         if name=="compile":p.add_argument("-o","--output",type=Path)
     args=parser.parse_args()
@@ -256,6 +338,7 @@ def main():
         src=args.file.read_text(encoding="utf-8-sig")
         if args.command=="run":run(src,str(args.file))
         elif args.command=="check":transpile(src);print("Valid EVO syntax")
+        elif args.command=="test":return run_tests(src,str(args.file))
         else:
             out=args.output or args.file.with_suffix(".py")
             if out.resolve()==args.file.resolve():raise EvoSyntax("Output must not overwrite the EVO source.")
@@ -265,7 +348,9 @@ def main():
             standalone=runtime+"\n\n"+body
             compile(standalone,str(out),"exec")
             out.write_text(standalone,encoding="utf-8");print(out)
-    except (EvoSyntax,OSError,RuntimeError,ValueError,TypeError,NameError,ArithmeticError,LookupError,AttributeError) as exc:
-        print(f"EVO: {exc}",file=sys.stderr);return 1
+    except Exception as exc:
+        line=getattr(exc,"_evo_source_line",None)
+        location=f"Line {line}: " if line is not None and not str(exc).startswith(f"Line {line}:") else ""
+        print(f"EVO: {location}{exc}",file=sys.stderr);return 1
     return 0
 if __name__=="__main__":sys.exit(main())

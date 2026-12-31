@@ -1,6 +1,6 @@
 # EVO — experimental AI-first programming language
 
-**Milestone 0.7 (CSV and regular expressions).**
+**Milestone 0.8 (error recovery and native tests).**
 
 EVO is designed to minimize end-to-end software development time for language models, not merely source length. The language changes in response to token counts, executable correctness, generation reliability and runtime measurements.
 
@@ -15,11 +15,19 @@ Extract this archive, then open a terminal in its root:
     python evo.py compile examples/invoice.evo -o invoice.py
     python invoice.py
     python -m unittest -v
+    python evo.py test native_tests/safe.evo
     python benchmark.py --tokens
 
 The last command needs `tiktoken` (install using `python -m pip install tiktoken`). It creates `evo_full_program_results.json`. Without it, `python benchmark.py` measures characters, output equality and local runtime instead.
 
 **Trust boundary:** EVO executes transpiled Python in the current process or as a standalone Python file. It is not a secure sandbox. Run only trusted source code. Generated programs have ordinary user-level filesystem privileges.
+
+## Changes in 0.8
+
+- Added `!?` (lazy error fallback), `try/catch/finally`, `assert`, `throws`, and named native test blocks. `python evo.py test path.evo` runs tests with pass/fail reports and a nonzero failure exit status.
+- Uncaught runtime errors now map generated Python frames to original EVO source lines. Assertions remain active in optimized Python and test bodies are not run during normal execution.
+- Run `python benchmark_reliability.py` with tiktoken, Node.js and Perl. All 44 executions had the expected output or test verdict, including intentionally failed cases. Recovery totals o200k_base/cl100k_base: EVO 139/139; Python 201/201; JavaScript 184/184; Perl 249/249. Tests: EVO 61/61; Python 184/168; JavaScript 156/156; Perl 124/124. Test-runner setup is included; no AI repair-token measurement yet.
+- Added `examples/recovery.evo` with paired Python reference and `native_tests/safe.evo`. Native tests share global state; typed catches and modules remain future work.
 
 ## Changes in 0.7
 
@@ -76,7 +84,7 @@ The last command needs `tiktoken` (install using `python -m pip install tiktoken
 | 0.1 Grammar and execution | Dedicated lexer, Pratt expression compiler, indentation-based statements, diagnostics, run/check CLI | Full formal grammar, static type checker, independent AST interpreter |
 | 0.2 Standard library | Lists/maps, aggregation, text/JSON files, standard numeric functions, math | Networking, GUI, databases, concurrency, package system |
 | 0.3 Transpiler and optimization | Standalone Python output, half-open ranges, guarded fused aggregation | Native compiler, optimizer passes, source maps, performance guarantees |
-| 0.4 Comparisons | Ten complete executable programs, paired Python references, thirty-eight test methods, optional token counts | Blind model evaluations, larger programs, hidden tests, other runtimes |
+| 0.4 Comparisons | Eleven complete executable programs, paired Python references, forty-four test methods, optional token counts | Blind model evaluations, larger programs, hidden tests, other runtimes |
 
 ## First program
 
@@ -109,6 +117,8 @@ Output:
 - `benchmark_sets.py`: ordered set algebra, pairing and flattening comparisons.
 - `benchmark_matrix.py`: numeric array comparisons including NumPy.
 - `benchmark_text.py`: regular expression and CSV token comparisons.
+- `benchmark_reliability.py`: recovery and named-test token comparisons.
+- `native_tests/`: example native EVO tests.
 - `AGENTS.md`: lightweight instructions for coding agents.
 - `LICENSE`: MIT license.
 

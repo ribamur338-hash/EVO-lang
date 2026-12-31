@@ -284,4 +284,60 @@ class Tests(unittest.TestCase):
                 self.assertEqual(result.returncode,1)
                 self.assertTrue(result.stderr.startswith("EVO:"),result.stderr)
                 self.assertNotIn("Traceback",result.stderr)
+    def test_recover(self):
+        self.assertEqual(run('print int("bad")!?0\nprint int("12")!?(1/0)\nprint null!?5\nprint false!?5\nprint 0!?5\nprint int("bad")!?1+2\nprint int("x")!?int("y")!?7\nprint ["1","bad","2"].map(int(it)!?0)'), '0\n12\nnull\nfalse\n0\n3\n7\n[1, 0, 2]\n')
+        self.assertEqual(run('calls=[]\nfn f():\n    calls.append(1)\n    return 3\nprint f()!?f()\nprint calls'), '3\n[1]\n')
+        with self.assertRaises(ZeroDivisionError):run('print int("bad")!?(1/0)')
+        from evo_runtime import _evo_recover
+        def stop():raise SystemExit(4)
+        with self.assertRaises(SystemExit):_evo_recover(stop,lambda:0)
+    def test_try_catch_finally(self):
+        self.assertEqual(run('try:\n    raise "bad"\ncatch e:\n    print e\nfinally:\n    print "done"\nprint e'), 'bad\ndone\nbad\n')
+        self.assertEqual(run('try:\n    print 1\ncatch:\n    print 2\nfinally:\n    print 3'), '1\n3\n')
+        self.assertEqual(run('fn f():\n    try:\n        return 2\n    finally:\n        print "cleanup"\nprint f()'), 'cleanup\n2\n')
+        with self.assertRaises(ValueError):run('try:\n    int("bad")\nfinally:\n    x=1')
+        with self.assertRaises(ZeroDivisionError):run('try:\n    raise "bad"\ncatch:\n    print 1/0')
+    def test_assert_and_throws(self):
+        from evo_runtime import EvoAssertion
+        self.assertEqual(run('assert true, 1/0\nthrows 1/0\nthrows int("x")\nprint 9'), '9\n')
+        with self.assertRaisesRegex(EvoAssertion,'Line 2: assertion failed: mismatch'):
+            run('# comment\nassert 1==2,"mismatch"')
+        with self.assertRaisesRegex(EvoAssertion,'expected an error'):
+            run('throws 1+2')
+    def test_native_test_runner(self):
+        source='fn double(x)=>x*2\ntest good:\n    assert double(2)==4\ntest bad:\n    assert false,"broken"\ntest later:\n    throws 1/0'
+        self.assertEqual(run(source),'')
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            self.assertEqual(evo.run_tests(source),1)
+        self.assertEqual(out.getvalue(),'PASS good\nFAIL bad: Line 5: assertion failed: broken\nPASS later\n2/3 tests passed.\n')
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            self.assertEqual(evo.run_tests('test ok:\n    assert true'),0)
+        self.assertIn('1/1 tests passed.',out.getvalue())
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            self.assertEqual(evo.run_tests('x=1'),1)
+        self.assertIn('No EVO tests found.',out.getvalue())
+    def test_reliability_syntax(self):
+        for source in ('try:\n    print 1','catch:\n    print 1','finally:\n    print 1','try:\n    print 1\ncatch:\n    print 2\ncatch:\n    print 3','try:\n    print 1\ncatch a b:\n    print 2','if true:\n    test nested:\n        assert true','test a:\n    assert true\ntest a:\n    assert true','test a:\n    print @','assert','assert true,1,2','throws'):
+            with self.subTest(source=source),self.assertRaises(evo.EvoSyntax):evo.transpile(source)
+    def test_reliability_cli(self):
+        with tempfile.TemporaryDirectory() as temp:
+            path=Path(temp)/"program.evo"
+            output=Path(temp)/"program.py"
+            source='fn safe(x)=>int(x)!?0\nprint safe("bad")\ntest bad:\n    assert false'
+            path.write_text(source,encoding="utf-8")
+            check=subprocess.run([sys.executable,str(ROOT/"evo.py"),"check",str(path)],capture_output=True,text=True)
+            self.assertEqual(check.returncode,0,check.stderr)
+            test=subprocess.run([sys.executable,str(ROOT/"evo.py"),"test",str(path)],capture_output=True,text=True)
+            self.assertEqual(test.returncode,1)
+            self.assertIn("FAIL bad: Line 4:",test.stdout)
+            compiled=subprocess.run([sys.executable,str(ROOT/"evo.py"),"compile",str(path),"-o",str(output)],capture_output=True,text=True)
+            self.assertEqual(compiled.returncode,0,compiled.stderr)
+            result=subprocess.run([sys.executable,"-I",str(output)],cwd=temp,capture_output=True,text=True)
+            self.assertEqual(result.returncode,0,result.stderr)
+            self.assertEqual(result.stdout,"0\n")
+            path.write_text('# comment\nfn bad():\n    print 1/0\n\nbad()',encoding="utf-8")
+            result=subprocess.run([sys.executable,str(ROOT/"evo.py"),"run",str(path)],capture_output=True,text=True)
+            self.assertEqual(result.returncode,1)
+            self.assertIn("EVO: Line 3: division by zero",result.stderr)
+            self.assertNotIn("Traceback",result.stderr)
 if __name__=="__main__":unittest.main()

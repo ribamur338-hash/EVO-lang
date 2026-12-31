@@ -52,13 +52,20 @@ The project invents instructions deliberately. A proposed instruction may differ
 - Regex totals o200k_base/cl100k_base: EVO 199/199, Python 292/292, JavaScript 268/259, Perl 409/400. CSV: EVO 157/162, Python 313/313, pandas 295/297. All 54 executions matched expected results. Regex references share a common ASCII pattern subset; CSV references use well-formed string cells. These results do not measure model-generation speed or universal efficiency.
 - Added real CSV code filtering example, CLI diagnostics and standalone compilation tests. Typed CSV schemas and regex resource limits remain future work.
 
+## Adopted in 0.8
+
+- `!?` lazy ordinary-error fallback; structured `try/catch/finally`, `assert`, `throws`, unique named top-level `test` blocks and a native CLI runner. Original source line mapping now covers uncaught runtime errors as well as structural syntax.
+- Measured aliases in `benchmark_reliability.py`: `!?` and `??` tie, but select `!?` to distinguish errors from null coalescing; catch/except/recover tie, as do the compared assertion, throws and test spellings.
+- Six recovery and five named test cases (including intentionally failing tests) validated in EVO, Python, JavaScript and Perl. Recovery totals o200k_base/cl100k_base: EVO 139/139, Python 201/201, JavaScript 184/184, Perl 249/249. Tests: EVO 61/61, Python 184/168, JavaScript 156/156, Perl 124/124. Tests compare expected verdict and named-case execution, not exact reporter formatting; standalone scripts include runner boilerplate. No model-generation or repair-token claim.
+- `native_tests/safe.evo` demonstrates positive and negative checks. Tests share module state; typed catches, automatic test discovery and modules are future work.
+
 ## Candidate backlog (not implemented)
 
 | Candidate | Intended semantics | Required validation |
 |---|---|---|
 | Typed CSV schema | Optional explicit field conversions | Missing values, locale, precision |
 | `parallel xs.map(f(it))` | Ordered concurrent independent operations | Determinism, cancellation, errors |
-| `test name:` | Built-in test block | Isolation, assertion diff, discovery |
+| Typed catch and assertion diffs | More precise error and test diagnostics | Compatibility, exception categories, single evaluation |
 | `ui window ...` | Declarative GUI description | Widget state, layout, event lifecycle |
 
 ## How to compare any new instruction

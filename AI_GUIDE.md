@@ -1,4 +1,4 @@
-# EVO 0.7 — coding-agent language guide
+# EVO 0.8 — coding-agent language guide
 
 ## Contract
 
@@ -10,7 +10,7 @@ Write only the implemented syntax listed below. Use the smallest clear, correct 
 - Indent blocks with four spaces (other consistent space indent widths are accepted); no tabs. End block headers with a colon. Newlines separate statements. No semicolons or multiline expressions.
 - Comments start with `#`. Strings use single or double quotes and Python-style literal escapes. Use `+` for concatenation of strings, not interpolation.
 - Integers use Python arbitrary-precision integers; floats use Python floating-point; literal overflow is rejected. Boolean literals: `true`, `false`; absent value: `null`.
-- Reserved: fn, print, null, true, false, and, or, not, if, else, elif, for, in, while, break, continue, return, raise, import, it, const. Python reserved words are also disallowed as identifiers. Names starting with two underscores or `_evo_` are disallowed.
+- Reserved: fn, print, null, true, false, and, or, not, if, else, elif, for, in, while, break, continue, return, raise, import, it, const, try, catch, finally, assert, throws, test. Python reserved words are also disallowed as identifiers. Names starting with two underscores or `_evo_` are disallowed.
 - Chained comparisons are rejected; write `a<b and b<c`. Operators generally have Python semantics, with `..` and `?:` extensions. Boolean operators use Python short-circuit and truth-value behavior.
 
 ## Expressions
@@ -84,6 +84,30 @@ else:
 ```
 
 An integer as a for-loop iterable means 0 through n-1 (empty for n<=0). Ranges and ordinary iterables are also supported. Loop variables follow Python scope. Break and continue work inside loops.
+
+## Error recovery and native tests (0.8)
+
+```evo
+fn number(s)=>int(s)!?0
+
+try:
+    raise "invalid input"
+catch message:
+    print message
+finally:
+    print "done"
+
+test conversion:
+    assert number("12")==12
+    assert number("bad")==0
+    throws int("bad")
+```
+
+- `expression!?fallback` evaluates the left expression once; if it raises an ordinary exception, evaluate and return the fallback once. A successful null, false or zero is not an error. Fallback errors propagate; the operator catches exceptions, not null values. Precedence is below logical or and above ternary ?:, right-associative. Use it deliberately; a broad fallback can hide bugs.
+- `try:` requires a single optional `catch:` or `catch name:`, followed by an optional `finally:`; at least one handler is required. All ordinary Python exceptions are caught, not process-control exceptions such as KeyboardInterrupt/SystemExit. Named catch binds the text of the exception to a normal variable. `finally` executes even if an exception or return leaves the try body. No typed catches or try-else yet.
+- `assert condition` or `assert condition,message` checks truthiness. A false condition raises an EVO assertion error with original source line; optional message is evaluated only on failure. Assertions remain enabled even with Python optimization.
+- `throws expression` succeeds when evaluation raises an ordinary exception; raises an assertion error if it returns normally. It does not check the exception type.
+- `test name:` declares a unique top-level test. Run `python evo.py test path.evo` to execute all declared tests in source order. The runner reports each pass/fail, continues after ordinary failures, and exits nonzero if any fail or no tests exist. The program's top-level code executes once before the tests, so keep setup explicit and avoid unwanted side effects. Test functions have fresh locals but may share mutable global state. Running/compiling an ordinary program declares but does not execute test blocks; check validates their syntax. Uncaught runtime errors in the CLI identify the original EVO source line where available.
 
 ## Functions
 
@@ -176,7 +200,7 @@ The runtime currently relies on ordinary Python types and built-in functions. To
 
 ## Explicitly not supported
 
-Do not emit `const` declarations, ambiguous BASIC equality with `=`, class declarations, explicit lambda syntax, function type annotations, f-strings, general comprehensions, async/await, try/catch, arbitrary import, standalone modules, or indexed writes. No source-level GUI, HTTP server or database API. These are future design candidates.
+Do not emit `const` declarations, ambiguous BASIC equality with `=`, class declarations, explicit lambda syntax, function type annotations, f-strings, general comprehensions, async/await, typed catches, arbitrary import, standalone modules, or indexed writes. No source-level GUI, HTTP server or database API. These are future design candidates.
 
 ## Agent validation loop
 
