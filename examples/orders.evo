@@ -1,0 +1,4 @@
+orders=[{"name":"Ada","price":80,"paid":true},{"name":"Lin","price":45,"paid":false},{"name":"Max","price":120,"paid":true}]
+print orders.filter(it["paid"]).map(it["name"])
+print orders.sum(it["price"] if it["paid"])
+print orders.count(not it["paid"])

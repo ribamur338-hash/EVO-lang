@@ -1,0 +1,6 @@
+values=[12,-3,4,0,9,7]
+positive=values.filter(it>0)
+print positive
+print positive.len
+print positive.sum
+print values.sum(it*it if it>0)

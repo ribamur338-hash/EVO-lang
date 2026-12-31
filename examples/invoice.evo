@@ -1,0 +1,7 @@
+fn total(price,quantity)=>price*quantity
+items=[{"price":10,"qty":2},{"price":15,"qty":3},{"price":20,"qty":1}]
+subtotal=items.sum(total(it["price"],it["qty"]))
+discount=subtotal>=80?10:0
+print subtotal
+print discount
+print subtotal-discount

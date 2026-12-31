@@ -1,0 +1,4 @@
+data=json.read("examples/data.json")
+print data["scores"].sum
+print data["scores"].len
+print read_text("examples/message.txt")
