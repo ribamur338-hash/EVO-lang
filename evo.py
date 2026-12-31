@@ -1,7 +1,8 @@
-"""EVO 0.1 experimental: lexer, parser, Python transpiler and run/check CLI."""
+"""EVO 0.5 experimental: lexer, parser, Python transpiler and run/check CLI."""
 import argparse
 import ast
 import keyword
+import math
 import re
 import sys
 from pathlib import Path
@@ -9,10 +10,12 @@ from pathlib import Path
 class EvoSyntax(Exception): pass
 
 # Range is deliberately a separate token: 0..10 is not a float.
-TOKEN = re.compile(r'''\s+|\#.*|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\d+(?:\.(?!\.)\d+)?(?:[eE][+-]?\d+)?|[A-Za-z_][A-Za-z_0-9]*|=>|\.\.|\+\+|--|\+=|-=|\*=|/=|==|!=|<=|>=|\*\*|//|[()\[\]{}.,:;?+*/%<>=!&|~-]''')
+TOKEN = re.compile(r'''\s+|\#.*|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\d+(?:\.(?!\.)\d+)?(?:[eE][+-]?\d+)?|[A-Za-z_][A-Za-z_0-9]*|=>|\.\.|\+\+|--|\+=|-=|\*=|/=|==|!=|<=|>=|\*\*|//|[()\[\]{}.,:;?+*/%<>=!&|~^\\-]''')
 NAME = re.compile(r"[A-Za-z_][A-Za-z_0-9]*\Z")
 RESERVED = set("fn print null true false and or not if else elif for in while break continue return raise import it const".split())
-OPS = {"or":10,"and":20,"in":30,"==":30,"!=":30,"<":30,">":30,"<=":30,">=":30,"..":35,"+":40,"-":40,"*":50,"/":50,"//":50,"%":50,"**":60}
+SET_OPS={"|":"union","&":"intersection","^":"symmetric","\\":"difference"}
+COMPARISONS = {"in","==","!=","<",">","<=",">="}
+OPS = {"or":10,"and":20,"in":30,"==":30,"!=":30,"<":30,">":30,"<=":30,">=":30,"|":31,"^":32,"&":33,"\\":33,"..":35,"+":40,"-":40,"*":50,"/":50,"//":50,"%":50,"**":60}
 
 def lex(text, lineno):
     pos=0; tokens=[]
@@ -54,7 +57,7 @@ class Expr:
         tok=self.take()
         if tok in ("-","+","not","!"):
             op="not " if tok in ("not","!") else tok
-            lhs=f"({op}{self.expr(55 if tok!='not' else 25,stop)})"
+            lhs=f"({op}{self.expr(25 if tok in ('not','!') else 55,stop)})"
         elif tok=="(":
             lhs=self.expr();self.need(")");lhs=f"({lhs})"
         elif tok=="[":
@@ -74,9 +77,12 @@ class Expr:
             except (SyntaxError,ValueError): self.err("invalid string literal")
             lhs=repr(value)
         elif tok[0].isdigit():
-            try:lhs=repr(ast.literal_eval(tok))
+            try: value=ast.literal_eval(tok)
             except (ValueError,SyntaxError):self.err("invalid number")
+            if isinstance(value,float) and not math.isfinite(value):self.err("floating-point literal out of range")
+            lhs=repr(value)
         else: lhs=identifier(tok,self.line,allow_it=self.it_depth>0)
+        compared=False
         while True:
             tok=self.peek()
             if not tok or tok in stop:break
@@ -94,21 +100,33 @@ class Expr:
                 continue
             if tok==".":
                 self.take();name=self.take();identifier(name,self.line)
-                if name in ("len","sum") and self.peek()!="(":
-                    lhs=f"{'len' if name=='len' else 'sum'}({lhs})";continue
-                if name in ("map","filter","count","sum") and self.accept("("):
+                if name in ("asc","desc") and self.peek()!="(":
+                    lhs=f"_evo_order({lhs}, {name=='desc'})";continue
+                if name=="zip":
+                    self.need("(");other=self.expr();self.need(")")
+                    lhs=f"_evo_zip({lhs}, {other})";continue
+                if name in ("len","sum","stats","freq","unique","flat") and self.peek()!="(":
+                    helper=name if name in ("len","sum") else "_evo_"+name
+                    lhs=f"{helper}({lhs})";continue
+                if name in ("map","filter","count","sum","group","any","all","stats","freq","asc","desc","unique","find") and self.accept("("):
                     self.it_depth+=1
                     try:
                         val=self.expr(stop=("if",))
                         pred=None
                         if self.accept("if"):
-                            if name!="sum":self.err("the 'if' guard is only supported in sum")
+                            if name not in ("sum","stats","freq"):self.err("the 'if' guard is only supported in sum, stats and freq")
                             pred=self.expr()
                         self.need(")")
                     finally:self.it_depth-=1
                     if name=="map":lhs=f"[{val} for it in {lhs}]"
                     elif name=="filter":lhs=f"[it for it in {lhs} if {val}]"
                     elif name=="count":lhs=f"sum(1 for it in {lhs} if {val})"
+                    elif name=="group":lhs=f"_evo_group(({val}, it) for it in {lhs})"
+                    elif name in ("any","all"):lhs=f"_evo_{name}({val} for it in {lhs})"
+                    elif name in ("asc","desc"):lhs=f"_evo_order((({val}, it) for it in {lhs}), {name=='desc'}, True)"
+                    elif name=="unique":lhs=f"_evo_unique((({val}, it) for it in {lhs}), True)"
+                    elif name=="find":lhs=f"_evo_find(it for it in {lhs} if {val})"
+                    elif name in ("stats","freq"):lhs=f"_evo_{name}({val} for it in {lhs}"+(f" if {pred}" if pred is not None else "")+")"
                     else:lhs=f"sum({val} for it in {lhs}"+(f" if {pred}" if pred is not None else "")+")"
                     continue
                 lhs=f"{lhs}.{name}";continue
@@ -116,9 +134,14 @@ class Expr:
                 self.take();yes=self.expr();self.need(":");no=self.expr(5,stop);lhs=f"({yes} if {lhs} else {no})";continue
             p=OPS.get(tok,-1)
             if p<minp:break
+            if tok in COMPARISONS:
+                if compared:self.err("chained comparisons are not supported; use and")
+                compared=True
             self.take()
             rhs=self.expr(p if tok=="**" else p+1,stop)
-            lhs=f"range({lhs}, {rhs})" if tok==".." else f"({lhs} {tok} {rhs})"
+            if tok in SET_OPS:lhs=f"_evo_setop({lhs}, {rhs}, {SET_OPS[tok]!r})"
+            elif tok=="..":lhs=f"range({lhs}, {rhs})"
+            else:lhs=f"({lhs} {tok} {rhs})"
         return lhs
     def all(self):
         v=self.expr()
@@ -137,15 +160,17 @@ def split_top(tokens, sep):
 
 class Compiler:
     def __init__(self,src):
-        self.lines=[];self.out=[];self.i=0
+        self.lines=[];self.out=[];self.source_lines=[];self.i=0;self.current_line=0
         for num,line in enumerate(src.splitlines(),1):
             prefix=line[:len(line)-len(line.lstrip())]
             if "\t" in prefix:raise EvoSyntax(f"Line {num}: use spaces, not tabs")
             ts=lex(line.lstrip(),num)
             if ts:self.lines.append((len(prefix),num,ts))
-    def emit(self,depth,line):self.out.append("    "*depth+line)
+    def emit(self,depth,line):
+        self.out.append("    "*depth+line)
+        self.source_lines.append(self.current_line)
     def suite(self,depth,indent):
-        if self.i>=len(self.lines) or self.lines[self.i][0]<=indent:raise EvoSyntax("Expected an indented block")
+        if self.i>=len(self.lines) or self.lines[self.i][0]<=indent:raise EvoSyntax(f"Line {self.current_line}: expected an indented block")
         self.block(depth,self.lines[self.i][0])
     def block(self,depth,indent):
         while self.i<len(self.lines):
@@ -153,6 +178,7 @@ class Compiler:
             if ind<indent:return
             if ind>indent:raise EvoSyntax(f"Line {n}: unexpected indentation")
             self.i+=1
+            self.current_line=n
             head=t[0]
             if head=="fn":
                 if len(t)<5 or t[2]!="(":raise EvoSyntax(f"Line {n}: invalid function")
@@ -195,12 +221,15 @@ class Compiler:
             else:self.emit(depth,expression(t,n))
     def bad(self,n,s):raise EvoSyntax(f"Line {n}: {s}")
     def compile(self):
-        if self.lines and self.lines[0][0]!=0:raise EvoSyntax("Program must start without indentation")
+        if self.lines and self.lines[0][0]!=0:raise EvoSyntax(f"Line {self.lines[0][1]}: program must start without indentation")
         self.block(0,0)
-        header="from evo_runtime import *\nfrom evo_runtime import _evo_iter, _evo_print, _evo_raise\n"
+        header="from evo_runtime import *\nfrom evo_runtime import _evo_iter, _evo_print, _evo_raise, _evo_group, _evo_any, _evo_all, _evo_stats, _evo_freq, _evo_order, _evo_unique, _evo_find, _evo_setop, _evo_zip, _evo_flat\n"
         source=header+"\n".join(self.out)+"\n"
         try:compile(source,"<generated EVO>","exec")
-        except SyntaxError as e:raise EvoSyntax(f"Structural error: {e.msg} (generated Python line {e.lineno})") from e
+        except SyntaxError as e:
+            index=(e.lineno or 0)-3 # two runtime import lines precede the body
+            location=f"Line {self.source_lines[index]}" if 0<=index<len(self.source_lines) else "EVO source"
+            raise EvoSyntax(f"{location}: {e.msg}") from e
         return source
 
 def transpile(src):return Compiler(src).compile()
@@ -230,7 +259,7 @@ def main():
             standalone=runtime+"\n\n"+body
             compile(standalone,str(out),"exec")
             out.write_text(standalone,encoding="utf-8");print(out)
-    except (EvoSyntax,OSError,RuntimeError,ValueError,TypeError,NameError,ZeroDivisionError) as exc:
+    except (EvoSyntax,OSError,RuntimeError,ValueError,TypeError,NameError,ArithmeticError,LookupError,AttributeError) as exc:
         print(f"EVO: {exc}",file=sys.stderr);return 1
     return 0
 if __name__=="__main__":sys.exit(main())

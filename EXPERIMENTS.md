@@ -12,12 +12,36 @@ The project invents instructions deliberately. A proposed instruction may differ
 - Use `print expr`, `json.read(path)`, `read_text(path)`.
 - Treat `++` and `--` as statements only.
 
+## Adopted in 0.2
+
+- `group(expr)` (grouping), `any(pred)` and `all(pred)` (short-circuit quantifiers). Compare full executable solutions from any relevant language, not just Python; invent alternatives when justified.
+- Choose lower total tokens across pinned tokenizers, for equivalent semantics, including imports and output requirements. Break ties with clarity, consistency and reliability. Other spellings are lexical-only experiments, not executable syntax.
+- The nine JSON-output programs in `benchmark_candidates.py` were validated in EVO, Python and JavaScript. Token totals with tiktoken 0.12.0: EVO 172/172, Python 262/262, JavaScript 213/211 (o200k_base/cl100k_base). Grouping comparison covers string keys; JSON object key order is normalized. These selected tasks are not a model generation benchmark.
+
+## Adopted in 0.3
+
+- `stats` and `freq`, with optional projected and guarded forms. Statistics use exact integer or rational accumulation; frequency maps preserve first-seen order.
+- Compared lexical spellings with tiktoken 0.12.0: stats/stat/summary/describe all tie; freq/hist tie and beat tally/counts/countBy. Choose the most descriptive short canonical spellings.
+- Eight complete JSON-output programs in `benchmark_data.py`, tested in EVO, Python, JavaScript and SQLite. Totals o200k_base/cl100k_base: EVO 141/141; Python 339/331; JavaScript 456/452; SQLite 408/405. SQL is executed by a driver excluded from SQL counts; numeric fixtures fit the shared exact domain. These are sample counts, not model-generation or runtime benchmarks.
+
+## Adopted in 0.4
+
+- Stable ordering `asc`/`desc`, stable keyed deduplication `unique`, and short-circuit search `find`.
+- Measured aliases in `benchmark_collections.py`: asc/sort/sorted/order tie (55 tokens); desc beats rsort/reverseSort/sortDesc/descending (55 vs 58); unique beats uniq/distinct/dedup (57 vs 60/60/63); find/first/detect/search tie (62).
+- 12 complete JSON-output programs validated in EVO, Python, JavaScript and Perl. Totals o200k_base/cl100k_base: EVO 229/229; Python 342/342; JavaScript 338/338; Perl 440/434. Shared domain is integer ordering keys and homogeneous scalar strings, with imports and literal setup included. No model-generation or universal efficiency claim.
+- Added a composed task-priority workflow demonstrating stable deduplication, descending order, search and ascending order together.
+
+## Adopted in 0.5
+
+- Ordered set algebra (`|`, `&`, `\`, `^`), shortest pairing `zip`, and one-level flattening `flat`.
+- Measured aliases in `benchmark_sets.py`: symbolic operations use 63/65/60/65 tokens for union/intersection/difference/symmetric difference (both tokenizers). Set difference ties arithmetic subtraction; select backslash to preserve numeric subtraction semantics and avoid an overloaded arithmetic operator. Zip and flat tie their best lexical alternatives; choose consistent method names.
+- 18 complete JSON-output programs validated in EVO, Python, JavaScript and Perl. Totals o200k_base/cl100k_base: EVO 350/348; Python 677/675; JavaScript 556/555; Perl 979/975. The common set fixtures use homogeneous integer/text values; language equality rules differ outside that domain. No claim of universal superiority or faster model generation.
+- Added a composed access-list workflow combining flatten, intersection, difference, union and zip.
+
 ## Candidate backlog (not implemented)
 
 | Candidate | Intended semantics | Required validation |
 |---|---|---|
-| `xs.group(it.key)` | Stable grouping by key | Missing keys, key types, order, empty data |
-| `xs.stats` | Count, sum, min, max and mean in one pass | Empty data, precision, memory |
 | `table.read(path)` | Parse typed CSV with defined encoding | Quoting, missing fields, invalid records |
 | `parallel xs.map(f(it))` | Ordered concurrent independent operations | Determinism, cancellation, errors |
 | `test name:` | Built-in test block | Isolation, assertion diff, discovery |

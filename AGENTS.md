@@ -9,6 +9,17 @@ syntax belongs in EXPERIMENTS.md until implemented and tested.
 - Run `python -m unittest -v` after changing the implementation.
 - Run `python benchmark.py` to compare complete programs with Python.
 - Optional: `python benchmark.py --tokens` uses installed tiktoken.
+- Compare equivalent complete programs in any relevant languages, using actual
+  tokenizers (not character counts alone). Prefer the lowest-token reliable
+  syntax; invent new candidates if existing commands are less efficient.
+- Run `python benchmark_candidates.py` for collection candidates (tiktoken and
+  Node.js are optional research dependencies).
+- Run `python benchmark_data.py` for stats/frequency candidates; include SQL
+  as a reference where applicable and report numeric-domain limitations.
+- Run `python benchmark_collections.py` for sorting, deduplication and search;
+  include equal-key stability, empty inputs and short-circuit tests.
+- Run `python benchmark_sets.py` for set algebra and collection composition;
+  verify duplicate handling, operand order, precedence, equality and empty inputs.
 - Measure correctness, total generated tokens, repair attempts and runtime
   separately. Do not make broad performance claims from small samples.
 - Maintain documentation in English and prefer one canonical syntax per

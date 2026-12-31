@@ -1,4 +1,4 @@
-# EVO 0.1 — coding-agent language guide
+# EVO 0.5 — coding-agent language guide
 
 ## Contract
 
@@ -9,9 +9,9 @@ Write only the implemented syntax listed below. Use the smallest clear, correct 
 - Source files use UTF-8. Names are ASCII letters, digits and underscore, with a letter/underscore first.
 - Indent blocks with four spaces (other consistent space indent widths are accepted); no tabs. End block headers with a colon. Newlines separate statements. No semicolons or multiline expressions.
 - Comments start with `#`. Strings use single or double quotes and Python-style literal escapes. Use `+` for concatenation of strings, not interpolation.
-- Integers use Python arbitrary-precision integers; floats use Python floating-point. Boolean literals: `true`, `false`; absent value: `null`.
+- Integers use Python arbitrary-precision integers; floats use Python floating-point; literal overflow is rejected. Boolean literals: `true`, `false`; absent value: `null`.
 - Reserved: fn, print, null, true, false, and, or, not, if, else, elif, for, in, while, break, continue, return, raise, import, it, const. Python reserved words are also disallowed as identifiers. Names starting with two underscores or `_evo_` are disallowed.
-- Do not use chained comparisons; write `a<b and b<c`. Operators generally have Python semantics, with `..` and `?:` extensions. Boolean operators use Python short-circuit and truth-value behavior.
+- Chained comparisons are rejected; write `a<b and b<c`. Operators generally have Python semantics, with `..` and `?:` extensions. Boolean operators use Python short-circuit and truth-value behavior.
 
 ## Expressions
 
@@ -29,12 +29,25 @@ print "hello "+"world"
 print x>0?1:0
 ```
 
-- Numeric operators: + - * / // % **; comparison: == != < <= > >=; membership: in; logical: and or not. Use parentheses for clarity. Exponentiation is right-associative. `!` is accepted as unary negation but `not` is the canonical spelling. For compound statements, `x++` and `x--` return no value.
+- Numeric operators: + - * / // % **; comparison: == != < <= > >=; membership: in; logical: and or not. Use parentheses for clarity. Exponentiation is right-associative. `!` is accepted with the same precedence as logical negation, but `not` is the canonical spelling. For compound statements, `x++` and `x--` return no value.
 - `a..b` is a half-open ascending range, meaning range(a,b).
 - Ternary `condition?yes:no` evaluates only the selected branch.
 - Indexing uses zero-based Python indices; negative indices and simple slices work.
 - Maps: strings/numbers and other Python-hashable keys. Lists and maps are mutable.
 - No assignment to a subscript or field in this release. Use `xs.append(x)` for appending.
+
+## Ordered set algebra
+
+The four binary operators accept iterables of hashable items and return new duplicate-free lists. They use Python equality (true and 1 are equal). Neither operand is mutated. Maps iterate keys; strings iterate characters. Unhashable items or noniterable operands raise runtime errors. These are collection operators, not integer bitwise operators.
+
+| EVO | Meaning |
+|---|---|
+| `a\|b` | Union: left items, then new right items |
+| `a&b` | Intersection: common items in left order |
+| `a\b` | Difference: left items not in right |
+| `a^b` | Symmetric difference: left-only, then right-only |
+
+All preserve first occurrence. Precedence, high to low: arithmetic and ranges, intersection/difference (same level), symmetric difference, union, comparisons, logical operators. Operators at the same level associate left-to-right. Use parentheses in complex expressions. Backslash is a dedicated set-difference operator outside string literals; it does not change arithmetic subtraction.
 
 ## Control flow
 
@@ -81,6 +94,19 @@ Inside the following collection operations only, `it` is the current item. Each 
 | `xs.map(it*2)` | New list of transformed values |
 | `xs.filter(it>0)` | New list of matching values |
 | `xs.count(it>0)` | Count matching values |
+| `xs.any(it>0)` | True if any item matches; false on empty input |
+| `xs.all(it>0)` | True if every item matches; true on empty input |
+| `xs.group(it[0])` | Map keys to lists of original items in input order |
+| `xs.stats` | Map: count, sum, min, max and mean in one traversal |
+| `xs.stats(it*2 if it>0)` | Stats of transformed matching items |
+| `xs.freq` | Map from items to occurrence counts |
+| `xs.freq(it[0] if it.len>0)` | Count projected keys of matching items |
+| `xs.asc` / `xs.desc` | New list, stable ascending / descending order |
+| `xs.asc(it[0])` / `xs.desc(it[0])` | Stable sorting by a key, returning original items |
+| `xs.unique` / `xs.unique(it[0])` | Keep first original item for each distinct item/key |
+| `xs.find(it>0)` | First matching item, or null if no match |
+| `xs.zip(ys)` | New list of pairs, stopping at the shorter input |
+| `xs.flat` | New list with immediate nested lists flattened one level; nonlists retained |
 | `xs.sum(it*it)` | Sum transformed values, without a temporary list |
 | `xs.sum(it*it if it>0)` | Guarded fused aggregation: sum only transformed matching values |
 
@@ -90,6 +116,14 @@ Example:
 orders=[{"price":10,"paid":true},{"price":5,"paid":false}]
 print orders.sum(it["price"] if it["paid"])
 ```
+
+`any` and `all` short-circuit and evaluate predicates at most once per visited item. `group` evaluates each key once, preserves first-seen key order and item order, returns an empty map for empty input, and requires hashable keys. Missing fields or invalid keys propagate runtime errors. Only the canonical method names are implemented: do not use `by`, `groupBy`, `group_by`, `some`, `exists`, or `every`.
+
+Stats accepts finite integers or floats, not booleans. It accumulates integer-only sums exactly; if any float is seen, it accumulates exact binary rational values then rounds the sum once to a float. Mean is a float; an unrepresentable result raises overflow. Empty input returns count 0, sum 0, and null min/max/mean. `freq` requires hashable keys, preserves first-seen key order, and returns an empty map for empty input. Both support bare access, or a projection with an optional `if` guard (predicate evaluated before projection). No aliases for these operations are implemented. The exact stats accumulator may trade execution speed for accuracy; no speedup is claimed.
+
+Ordering returns new lists without changing the source. Comparisons use Python-compatible key ordering; incompatible keys raise a runtime error. Equal keys retain input order in both directions. `unique` uses hashable keys and Python equality (e.g. true and 1 are equal); lists/maps can be deduplicated using a hashable projection. `find` short-circuits, returns null on no match, and also returns null if the first matching item is null. It is an implicit-item predicate operation, not a string substring index. These operations produce empty lists or null on empty input, and projections are evaluated once per visited item. Only these canonical spellings are native; do not use alternate method aliases.
+
+Zip accepts one explicit iterable argument (not an implicit-item expression); pairs are two-element lists, and the result is empty if either input is empty. Flat expands list items one level, preserving nested lists beyond that level, strings, maps and other scalars unchanged. Both return new lists and preserve order.
 
 Ordinary Python-backed list methods such as append are currently available. For portable EVO examples, avoid relying on unspecified host-specific attributes or methods.
 

@@ -5,3 +5,7 @@ venv/
 .env
 evo_full_program_results.json
 *_compiled.py
+evo_candidate_results.json
+evo_data_results.json
+evo_collections_results.json
+evo_sets_results.json

@@ -1,0 +1,5 @@
+jobs=[["sync",2],["backup",3],["sync",5],["notify",1],["archive",3]]
+pending=jobs.unique(it[0]).desc(it[1])
+print pending
+print pending.find(it[1]>=3)
+print pending.map(it[0]).asc

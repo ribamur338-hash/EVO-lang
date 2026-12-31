@@ -1,6 +1,6 @@
 # EVO — experimental AI-first programming language
 
-**Milestone 0.1 (prototype covering the initial 0.1–0.4 workstreams).**
+**Milestone 0.5 (ordered set algebra and collection composition).**
 
 EVO is designed to minimize end-to-end software development time for language models, not merely source length. The language changes in response to token counts, executable correctness, generation reliability and runtime measurements.
 
@@ -21,6 +21,40 @@ The last command needs `tiktoken` (install using `python -m pip install tiktoken
 
 **Trust boundary:** EVO executes transpiled Python in the current process or as a standalone Python file. It is not a secure sandbox. Run only trusted source code. Generated programs have ordinary user-level filesystem privileges.
 
+## Changes in 0.5
+
+- Added `|`, `&`, `\` and `^` for ordered, duplicate-free union, intersection, difference and symmetric difference. Numeric subtraction is unchanged.
+- Added `xs.zip(ys)` for pairs up to the shorter input and `xs.flat` for one-level list flattening.
+- Run `python benchmark_sets.py` with tiktoken, Node.js 24+ and Perl (JSON::PP/List::Util with zip_shortest). All 72 executions matched expected results. Totals o200k_base/cl100k_base: EVO 350/348; Python 677/675; JavaScript 556/555; Perl 979/975.
+- Added `examples/access.evo` with paired Python reference. The selected JSON-output cases cover common scalar types and stable collection order; no general efficiency or model-generation claim.
+
+## Changes in 0.4
+
+- Added `asc` and `desc` for stable nonmutating sorting (with optional key expressions), `unique` for first-occurrence deduplication, and `find` for short-circuit predicate search.
+- Measured spelling candidates: `unique` consumes fewer tokens than `uniq` in the selected programs.
+- Run `python benchmark_collections.py` with tiktoken, Node.js 24+ and Perl with JSON::PP/List::Util. All 48 executions across EVO, Python, JavaScript and Perl matched expected results. Totals o200k_base/cl100k_base: EVO 229/229; Python 342/342; JavaScript 338/338; Perl 440/434. These selected JSON-output cases cover a shared numeric/string domain.
+- Added `examples/priority.evo` and the paired Python reference. This composes stable deduplication, sorting and search in one complete program.
+
+## Changes in 0.3
+
+- Added `xs.stats`, `xs.freq`, and their projected/guarded forms.
+- Stats computes count, sum, min, max and mean in one traversal; integer/rational accumulation avoids cancellation errors and supports empty inputs.
+- `python benchmark_data.py` compares eight complete JSON-output programs using EVO, Python, JavaScript and SQLite (requires tiktoken; uses Python sqlite3 and optionally Node.js). In the selected cases, all 32 executions matched the specified output and EVO used 141 tokens with both encodings, vs Python 339/331, JavaScript 456/452, SQLite 408/405.
+- These source counts do not measure generation speed or universal efficiency. SQL driver excluded from SQL counts; numeric cases share a safe comparison domain.
+
+## Changes in 0.2
+
+- Added stable grouping and short-circuit quantifiers: `xs.group(expr)`, `xs.any(pred)`, `xs.all(pred)`.
+- The canonical syntax is selected from measured alternatives inspired by multiple languages.
+- Run `python benchmark_candidates.py` after installing `tiktoken==0.12.0` and Node.js 24+ for the JavaScript references. Nine complete JSON-output programs measure 172/172 EVO tokens, 262/262 Python tokens and 213/211 JavaScript tokens with o200k_base/cl100k_base. All 27 executions matched the specified output. The sample does not establish general superiority or AI generation performance.
+
+## Changes in 0.1.1
+
+- Logical negation aliases now have identical precedence.
+- Ambiguous chained comparisons and overflowing float literals produce explicit syntax errors.
+- Structural syntax diagnostics report original EVO line numbers; common runtime errors use the CLI error format.
+- Regression tests cover these cases and standalone compilation.
+
 ## Workstreams
 
 | Workstream | Implemented now | Still experimental |
@@ -28,7 +62,7 @@ The last command needs `tiktoken` (install using `python -m pip install tiktoken
 | 0.1 Grammar and execution | Dedicated lexer, Pratt expression compiler, indentation-based statements, diagnostics, run/check CLI | Full formal grammar, static type checker, independent AST interpreter |
 | 0.2 Standard library | Lists/maps, aggregation, text/JSON files, standard numeric functions, math | Networking, GUI, databases, concurrency, package system |
 | 0.3 Transpiler and optimization | Standalone Python output, half-open ranges, guarded fused aggregation | Native compiler, optimizer passes, source maps, performance guarantees |
-| 0.4 Comparisons | Six complete executable programs, paired Python references, seven test methods, optional token counts | Blind model evaluations, larger programs, hidden tests, other runtimes |
+| 0.4 Comparisons | Eight complete executable programs, paired Python references, twenty-nine test methods, optional token counts | Blind model evaluations, larger programs, hidden tests, other runtimes |
 
 ## First program
 
@@ -55,6 +89,10 @@ Output:
 - `examples/`: EVO and corresponding Python code plus fixture files.
 - `test_evo.py`: executable tests.
 - `benchmark.py`: source metrics, output checks and local timing.
+- `benchmark_candidates.py`: actual token counts and cross-language JSON-output checks for collection candidates.
+- `benchmark_data.py`: four-language data-operation comparison and lexical candidates.
+- `benchmark_collections.py`: sorting, deduplication and search comparisons including Perl.
+- `benchmark_sets.py`: ordered set algebra, pairing and flattening comparisons.
 - `AGENTS.md`: lightweight instructions for coding agents.
 - `LICENSE`: MIT license.
 

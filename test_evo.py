@@ -1,6 +1,9 @@
 import contextlib
 import io
 import os
+import subprocess
+import sys
+import tempfile
 import unittest
 from pathlib import Path
 import evo
@@ -33,4 +36,167 @@ class Tests(unittest.TestCase):
             with self.subTest(s=s),self.assertRaises(evo.EvoSyntax):evo.transpile(s)
     def test_precedence(self):
         self.assertEqual(run("print 2+3*4\nprint 2**3**2\nprint not 1==2\nprint [1,2,3][1:3]"),"14\n512\ntrue\n[2, 3]\n")
+    def test_negation_alias(self):
+        for op in ("not ", "!"):
+            with self.subTest(op=op):
+                self.assertEqual(run(f"print {op}1==2\nprint {op}true and false\nprint {op}(1==1)"),"true\nfalse\nfalse\n")
+    def test_chained_comparisons(self):
+        for expr in ("3<2<1","1==1!=0","1 in [1]==true","1<2 in [2]"):
+            with self.subTest(expr=expr),self.assertRaisesRegex(evo.EvoSyntax,"chained comparisons"):
+                evo.transpile("print "+expr)
+        self.assertEqual(run("print 1<2 and 2<3\nprint (1<2)==true\nprint 1<2?3<4:false"),"true\ntrue\ntrue\n")
+    def test_float_literal(self):
+        self.assertEqual(run("print 1e3\nprint 1e-3"),"1000.0\n0.001\n")
+        for value in ("1e999","-1e999"):
+            with self.subTest(value=value),self.assertRaisesRegex(evo.EvoSyntax,"literal out of range"):
+                evo.transpile("print "+value)
+    def test_source_diagnostics(self):
+        for source,line in (("# comment\n\nreturn 1",3),("if true:\n# no body",1),("fn f(x)=>x\n\ncontinue",3),("# comment\n  print 1",2),("if true:\n    print 1\n\nelse:\n    break",5)):
+            with self.subTest(source=source),self.assertRaisesRegex(evo.EvoSyntax,rf"Line {line}:"):
+                evo.transpile(source)
+    def test_cli_runtime_errors(self):
+        with tempfile.TemporaryDirectory() as temp:
+            path=Path(temp)/"failure.evo"
+            for source in ("print [1][5]",'print {"a":1}["b"]',"x=1\nprint x.no_such_method","print 1/0"):
+                with self.subTest(source=source):
+                    path.write_text(source,encoding="utf-8")
+                    result=subprocess.run([sys.executable,str(ROOT/"evo.py"),"run",str(path)],capture_output=True,text=True)
+                    self.assertEqual(result.returncode,1)
+                    self.assertTrue(result.stderr.startswith("EVO:"),result.stderr)
+                    self.assertNotIn("Traceback",result.stderr)
+    def test_standalone(self):
+        with tempfile.TemporaryDirectory() as temp:
+            path=Path(temp)/"program.evo"
+            output=Path(temp)/"program.py"
+            source="fn square(x)=>x*x\nprint [1,2,3].sum(square(it))\nprint !1==2\nprint [1,2].group(it%2)\nprint [1,2].any(it>1)\nprint [1,2].all(it>0)\nprint [1,2].stats\nprint [1,2,1].freq\nprint [2,1].asc\nprint [1,2].desc\nprint [1,2,1].unique\nprint [1,2].find(it==2)\nprint [1]|[2]\nprint [1,2]\\[2]\nprint [1].zip([2])\nprint [[1],2].flat"
+            path.write_text(source,encoding="utf-8")
+            compiled=subprocess.run([sys.executable,str(ROOT/"evo.py"),"compile",str(path),"-o",str(output)],capture_output=True,text=True)
+            self.assertEqual(compiled.returncode,0,compiled.stderr)
+            result=subprocess.run([sys.executable,"-I",str(output)],cwd=temp,capture_output=True,text=True)
+            self.assertEqual(result.returncode,0,result.stderr)
+            self.assertEqual(result.stdout,run(source))
+    def test_group(self):
+        self.assertEqual(run('xs=["apple","pear","ant"]\nprint json.stringify(xs.group(it[0]))'), '{"a": ["apple", "ant"], "p": ["pear"]}\n')
+        self.assertEqual(run('print [].group(it)\nprint [1,2,3,4].group(it%2)\nprint [[1,2],[3,4]].group(it.len)'), '{}\n{1: [1, 3], 0: [2, 4]}\n{2: [[1, 2], [3, 4]]}\n')
+        self.assertEqual(run('print [[1,2],[3,4]].map(it.group(it%2))'), '[{1: [1], 0: [2]}, {1: [3], 0: [4]}]\n')
+        self.assertEqual(run('calls=[]\nfn key(x):\n    calls.append(x)\n    return x%2\nprint [1,2,3].group(key(it))\nprint calls'), '{1: [1, 3], 0: [2]}\n[1, 2, 3]\n')
+        with self.assertRaises(TypeError):run('print [1].group([it])')
+        with self.assertRaises(KeyError):run('print [{}].group(it["missing"])')
+    def test_quantifiers(self):
+        self.assertEqual(run('print [1,2,3].any(it>2)\nprint [1,2,3].all(it>0)\nprint [].any(it)\nprint [].all(it)\nprint [0,1].all(it)\nprint [0,1].any(it)'), 'true\ntrue\nfalse\ntrue\nfalse\ntrue\n')
+        self.assertEqual(run('print [1,0].any(1/it>0)\nprint [0,1].all(it!=0 and 1/it>0)'), 'true\nfalse\n')
+        self.assertEqual(run('any=0\nall=0\nprint [[1],[0]].any(it.all(it>0))\nprint [1].all(it)'), 'true\ntrue\n')
+        self.assertEqual(run('calls=[]\nfn pred(x):\n    calls.append(x)\n    return x==2\nprint [1,2,3].any(pred(it))\nprint calls\nprint [1,2,3].all(pred(it))\nprint calls'), 'true\n[1, 2]\nfalse\n[1, 2, 1]\n')
+    def test_collection_syntax(self):
+        for op in ("group","any","all"):
+            for expr in ("", "it if true","it,it"):
+                with self.subTest(op=op,expr=expr),self.assertRaises(evo.EvoSyntax):
+                    evo.transpile(f"print [1].{op}({expr})")
+    def test_stats(self):
+        import json
+        self.assertEqual(json.loads(run("print json.stringify([1,2,3,4].stats)")),{"count":4,"sum":10,"min":1,"max":4,"mean":2.5})
+        self.assertEqual(json.loads(run("print json.stringify([].stats)")),{"count":0,"sum":0,"min":None,"max":None,"mean":None})
+        self.assertEqual(json.loads(run("print json.stringify([-1,2,3].stats(it*2 if it>0))")),{"count":2,"sum":10,"min":4,"max":6,"mean":5})
+        value=json.loads(run("print json.stringify([10000000000000000.0,1.0,-10000000000000000.0].stats)"))
+        self.assertEqual(value["sum"],1.0)
+        self.assertEqual(value["mean"],1/3)
+        value=json.loads(run("print json.stringify([9007199254740993,1].stats)"))
+        self.assertIs(type(value["sum"]),int)
+        self.assertEqual(value["sum"],9007199254740994)
+        for src in ('print [true].stats','print ["x"].stats','print [null].stats','print [float("nan")].stats'):
+            with self.subTest(src=src),self.assertRaisesRegex(RuntimeError,"finite numbers"):
+                run(src)
+        with self.assertRaises(OverflowError):run("print [1e308,1e308].stats")
+    def test_freq(self):
+        self.assertEqual(run('print ["b","a","b"].freq'),"{'b': 2, 'a': 1}\n")
+        self.assertEqual(run("print [].freq\nprint [1,2,3,4].freq(it%2)\nprint [1,2,3,4].freq(it%2 if it>1)"),"{}\n{1: 2, 0: 2}\n{0: 2, 1: 1}\n")
+        self.assertEqual(run("print [[1,1],[2,2]].map(it.freq)"),"[{1: 2}, {2: 2}]\n")
+        with self.assertRaises(TypeError):run("print [[1]].freq")
+    def test_stats_freq_evaluate_once(self):
+        for op in ("stats","freq"):
+            with self.subTest(op=op):
+                self.assertEqual(run(f"calls=[]\nfn f(x):\n    calls.append(x)\n    return x\nr=[0,1,2].{op}(f(it) if it>0)\nprint calls"),"[1, 2]\n")
+        for op in ("stats","freq"):
+            for args in ("","it,it","it if"):
+                with self.subTest(op=op,args=args),self.assertRaises(evo.EvoSyntax):
+                    evo.transpile(f"print [1].{op}({args})")
+    def test_stats_reference(self):
+        import math
+        import random
+        import statistics
+        from evo_runtime import _evo_stats,_evo_freq
+        rng=random.Random(123)
+        for size in (1,5,50,100):
+            xs=[rng.uniform(-1e10,1e10) for _ in range(size)]
+            actual=_evo_stats(iter(xs))
+            self.assertEqual(actual["sum"],math.fsum(xs))
+            self.assertEqual(actual["mean"],statistics.mean(xs))
+            self.assertEqual((actual["min"],actual["max"],actual["count"]),(min(xs),max(xs),size))
+        self.assertEqual(_evo_freq(iter("baba")),{"b":2,"a":2})
+    def test_order(self):
+        self.assertEqual(run('xs=[3,1,3,2]\nprint xs.asc\nprint xs.desc\nprint xs\nprint [].asc\nprint [].desc'), '[1, 2, 3, 3]\n[3, 3, 2, 1]\n[3, 1, 3, 2]\n[]\n[]\n')
+        rows='rows=[["b",2],["a",1],["c",1],["d",2]]\n'
+        self.assertEqual(run(rows+'print rows.asc(it[1])\nprint rows.desc(it[1])'), "[['a', 1], ['c', 1], ['b', 2], ['d', 2]]\n[['b', 2], ['d', 2], ['a', 1], ['c', 1]]\n")
+        self.assertEqual(run('print ["b","a","aa"].asc\nprint [[2,1],[4,3]].map(it.asc)'), "['a', 'aa', 'b']\n[[1, 2], [3, 4]]\n")
+        with self.assertRaises(TypeError):run('print [1,"a"].asc')
+    def test_unique(self):
+        self.assertEqual(run('print [3,1,3,2,1].unique\nprint [].unique'), '[3, 1, 2]\n[]\n')
+        self.assertEqual(run('rows=[["b",2],["a",1],["c",1],["d",2]]\nprint rows.unique(it[1])'), "[['b', 2], ['a', 1]]\n")
+        self.assertEqual(run('print [true,1,0,false].unique'), '[True, 0]\n')
+        with self.assertRaises(TypeError):run('print [[1],[1]].unique')
+    def test_find(self):
+        self.assertEqual(run('print [3,1,2].find(it>1)\nprint [1,2].find(it>5)\nprint [].find(it)\nprint [0,1].find(it==0)\nprint [false,true].find(not it)'), '3\nnull\nnull\n0\nfalse\n')
+        self.assertEqual(run('calls=[]\nfn pred(x):\n    calls.append(x)\n    return x==2\nprint [1,2,3].find(pred(it))\nprint calls'), '2\n[1, 2]\n')
+        self.assertEqual(run('print [1,0].find(1/it>0)'), '1\n')
+    def test_order_unique_keys_once(self):
+        for op in ("asc","desc","unique"):
+            with self.subTest(op=op):
+                self.assertEqual(run(f"calls=[]\nfn key(x):\n    calls.append(x)\n    return x%2\nr=[3,1,2,4].{op}(key(it))\nprint calls"),"[3, 1, 2, 4]\n")
+        for op in ("asc","desc","unique","find"):
+            for args in ("","it,it","it if true"):
+                with self.subTest(op=op,args=args),self.assertRaises(evo.EvoSyntax):
+                    evo.transpile(f"print [1].{op}({args})")
+    def test_collection_reference(self):
+        import random
+        from evo_runtime import _evo_order,_evo_unique,_evo_find
+        rng=random.Random(741)
+        for size in (0,1,7,100):
+            xs=[(rng.randrange(5),i) for i in range(size)]
+            for descending in (False,True):
+                self.assertEqual(_evo_order(((x[0],x) for x in xs),descending,True), sorted(xs,key=lambda x:x[0],reverse=descending))
+            expected=[]
+            for x in xs:
+                if not any(y[0]==x[0] for y in expected):expected.append(x)
+            self.assertEqual(_evo_unique(((x[0],x) for x in xs),True),expected)
+            self.assertEqual(_evo_find(x for x in xs if x[0]==3),next((x for x in xs if x[0]==3),None))
+    def test_set_operations(self):
+        self.assertEqual(run('a=[3,1,1,2]\nb=[1,4,3]\nprint a|b\nprint a&b\nprint a\\b\nprint a^b\nprint a\nprint b'), '[3, 1, 2, 4]\n[3, 1]\n[2]\n[2, 4]\n[3, 1, 1, 2]\n[1, 4, 3]\n')
+        self.assertEqual(run('print []|[2,2,1]\nprint [5,4,3,2,1]&[1,4]\nprint [2,2,1]\\[]\nprint []^[]'), '[2, 1]\n[4, 1]\n[2, 1]\n[]\n')
+        self.assertEqual(run('print [true,1]|[false,0]\nprint (1..4)&[3,1]\nprint "aba"|"bc"'), "[True, False]\n[1, 3]\n['a', 'b', 'c']\n")
+        for op in ("|","&","\\","^"):
+            for data in ("1","[[1]]"):
+                with self.subTest(op=op,data=data),self.assertRaises(TypeError):
+                    run(f"print []{op}{data}")
+    def test_set_precedence(self):
+        self.assertEqual(run('print [1]|[2]&[3]\nprint ([1]|[2])&[2,3]\nprint [1,2]^[2,3]&[3]\nprint [1,2]\\[2]|[3]\nprint [1]|[2]==[1,2]\nprint 5-2'), '[1]\n[2]\n[1, 2, 3]\n[1, 3]\ntrue\n3\n')
+    def test_zip_flat(self):
+        self.assertEqual(run('print [1,2,3].zip(["a","b"])\nprint [].zip([1])\nprint [1].zip([])\nprint [[1,[2]],3,[]].flat\nprint [["a","b"],"cd",["e"]].flat\nprint [].flat'), "[[1, 'a'], [2, 'b']]\n[]\n[]\n[1, [2], 3]\n['a', 'b', 'cd', 'e']\n[]\n")
+        self.assertEqual(run('print [[1,2],[3,4]].map(it.zip(it))\nprint [[1],[2,3]].flat.sum'), '[[[1, 1], [2, 2]], [[3, 3], [4, 4]]]\n6\n')
+        for args in ("","[1],[2]","it"):
+            with self.subTest(args=args),self.assertRaises(evo.EvoSyntax):
+                evo.transpile(f"print [1].zip({args})")
+    def test_set_reference(self):
+        import random
+        from evo_runtime import _evo_setop,_evo_zip,_evo_flat
+        rng=random.Random(651)
+        for size in (0,1,7,100):
+            a=[rng.randrange(10) for _ in range(size)]
+            b=[rng.randrange(10) for _ in range(size+3)]
+            u=list(dict.fromkeys(a+b))
+            expected={"union":u,"intersection":[x for x in u if x in a and x in b],
+                "difference":[x for x in u if x in a and x not in b],
+                "symmetric":[x for x in u if (x in a)!=(x in b)]}
+            for op,value in expected.items():self.assertEqual(_evo_setop(iter(a),iter(b),op),value)
+            self.assertEqual(_evo_zip(iter(a),iter(b)),[list(x) for x in zip(a,b)])
+        self.assertEqual(_evo_flat(iter([[1],2,[[3]],[]])),[1,2,[3]])
 if __name__=="__main__":unittest.main()

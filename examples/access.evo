@@ -1,0 +1,7 @@
+teams=[["ana","luis"],["maria","ana"]]
+paid=["ana","maria","eva"]
+blocked=["maria"]
+eligible=(teams.flat&paid)\blocked
+print eligible
+print eligible.zip([1,2])
+print teams.flat|paid
