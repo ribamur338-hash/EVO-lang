@@ -1,4 +1,4 @@
-# EVO 0.24 — coding-agent language guide
+# EVO 0.27 — coding-agent language guide
 
 ## Contract
 
@@ -494,6 +494,18 @@ Integer utilities reject booleans and floats. Utilities do not mutate inputs the
 - `pow(a,b,m)`: Python's built-in modular power (integer arguments, nonzero modulus; negative exponents require an inverse). Two-argument pow follows Python semantics. Not a cryptographic constant-time guarantee.
 
 All are available in the data profile and standalone compilation. No new grammar; inputs are not mutated by the utilities, although user callbacks may mutate objects. Eager scans/groups use linear extra memory.
+
+### Streaming and numeric algorithms (0.27)
+
+- `fib(n)`: exact Fibonacci number, F(0)=0, F(1)=1, nonnegative integer n; fast doubling uses O(log n) big-integer arithmetic steps (not O(log n) bit time).
+- `digits(n,b=10)`: most-significant-first integer digits of nonnegative n in radix 2..36; zero yields [0]. Reject bool/float.
+- `prod(xs)`: finite numeric iterable, empty gives 1; exact integer or binary-rational accumulation, final float rounding if floats occur; rejects bool/nonfinite, possible float overflow.
+- `scanmax(xs,init,(a,v)=>step)`: maximum of successive left-fold values excluding init, nonempty iterable required. Compares as produced, keeps first on ties; no stored prefix list. Comparable accumulators; a mutable accumulator can change later, so not an exact substitute for max(scan(...)) with mutation.
+- `guardfold(xs,init,step,valid)`: fold, testing valid(accumulator) once after every update; returns null on first falsey result and stops before consuming another item. Otherwise final accumulator (init if empty). A successful null accumulator is also null. Initial value is not tested.
+- `maxrun(xs,(a,b)=>predicate)`: maximum length of consecutive run, zero if empty; `runheads(xs,predicate)`: first item of each consecutive run (empty -> []). Both use the same adjacent original-pair order and truthiness as runs, even when the previous item was not retained. maxrun stores no groups, runheads stores only output heads; references, not deep copies.
+- Existing `isprime` now uses small-prime division and deterministic Miller–Rabin for n below 2**64, with exact trial division fallback beyond that bound for candidates not rejected by witnesses. Large inputs can still be slow; not constant-time cryptography. `primes` marks odd candidates only, halving sieve flag storage.
+
+All new functions are available in the data profile and standalone compiler. No grammar changes. Callback exceptions propagate; utilities do not themselves mutate inputs. Memory claims exclude input/output and any callback-produced objects.
 
 ### Existing standard utilities
 

@@ -1,6 +1,6 @@
 # EVO — experimental AI-first programming language
 
-**Milestone 0.26 (progressive repair context).**
+**Milestone 0.27 (streaming algorithms and exact fast number theory).**
 
 EVO is designed to minimize end-to-end software development time for language models, not merely source length. The language changes in response to token counts, executable correctness, generation reliability and runtime measurements.
 
@@ -21,6 +21,12 @@ Extract this archive, then open a terminal in its root:
 The last command needs `tiktoken` (install using `python -m pip install tiktoken`). It creates `evo_full_program_results.json`. Without it, `python benchmark.py` measures characters, output equality and local runtime instead.
 
 **Trust boundary:** EVO executes transpiled Python in the current process or as a standalone Python file. It is not a secure sandbox. Run only trusted source code. Generated programs have ordinary user-level filesystem privileges.
+
+## Changes in 0.27
+
+- Exact fast-doubling `fib`; `digits`, `prod`, `scanmax`, `guardfold`, `maxrun`, `runheads`. No grammar changes. Deterministic 64-bit Miller–Rabin in existing `isprime`; exact fallback beyond 64 bits. `primes` marks only odd candidates. New reductions avoid materializing prefix lists and groups.
+- Ten reference changes on unchanged 100 public tasks/cases/Python references. All 300 cases pass in both languages. EVO 1331/1324 tokens vs Python 2071/2068 (o200k_base/cl100k_base), 35.7%/36.0% fewer. Algorithms 250/245 vs Python 485/485. All 100 source pairs are shorter or equal in both encodings.
+- Local benchmark compares equivalent old/new implementations and traced allocation peaks with fixed inputs; some callbacks trade runtime for compactness. New guide text increases cold context (selective 60915/60589 vs prior 57740/57421); no claim of total model-token savings. See `evo_bench/ALGORITHMS_027.md`. Prior corpus reference hashes are archived.
 
 ## Changes in 0.26
 

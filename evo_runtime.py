@@ -209,11 +209,29 @@ def factorial(n):
     if n<0:raise EvoError("factorial requires a nonnegative integer")
     return math.factorial(n)
 
+# First twelve prime bases suffice below 2**64 (Sorenson & Webster).
+_evo_prime_bases=(2,3,5,7,11,13,17,19,23,29,31,37)
+
 def isprime(n):
     _evo_int_args("isprime",n)
     if n<2:return False
-    if n%2==0:return n==2
-    for divisor in _evo_builtins.range(3,math.isqrt(n)+1,2):
+    for p in _evo_prime_bases:
+        if n%p==0:return n==p
+    if n>=10000:
+        d=n-1;s=0
+        while d%2==0:
+            s+=1;d//=2
+        for a in _evo_prime_bases:
+            x=_evo_builtins.pow(a,d,n)
+            if x==1 or x==n-1:continue
+            for _ in _evo_builtins.range(s-1):
+                x=x*x%n
+                if x==n-1:break
+            else:return False
+        if n<2**64:return True
+        # Above the proven bound, witnesses reject composites but cannot
+        # certify primes. Keep the prior exact (potentially slow) fallback.
+    for divisor in _evo_builtins.range(41,math.isqrt(n)+1,2):
         if n%divisor==0:return False
     return True
 
@@ -221,13 +239,17 @@ def primes(n):
     _evo_int_args("primes",n)
     if n<0:raise EvoError("primes requires a nonnegative upper bound")
     if n<3:return []
-    flags=_evo_builtins.bytearray(b"\x01")*n
-    flags[:2]=b"\x00\x00"
-    for p in _evo_builtins.range(2,math.isqrt(n-1)+1):
-        if flags[p]:
-            start=p*p
-            flags[start:n:p]=b"\x00"*(((n-1-start)//p)+1)
-    return [p for p in _evo_builtins.range(2,n) if flags[p]]
+    # Only odd candidates; index i denotes 2*i+1.
+    size=n//2
+    flags=_evo_builtins.bytearray(b"\x01")*size
+    flags[0]=0
+    for p in _evo_builtins.range(3,math.isqrt(n-1)+1,2):
+        if flags[p//2]:
+            start=p*p//2
+            flags[start::p]=b"\x00"*(((size-1-start)//p)+1)
+    result=[2]
+    result.extend(2*i+1 for i in _evo_builtins.range(1,size) if flags[i])
+    return result
 
 def base(value,radix):
     _evo_int_args("base",value,radix)
@@ -304,6 +326,77 @@ def occurs(text,needle):
     if _evo_builtins.type(text) is not _evo_builtins.str or _evo_builtins.type(needle) is not _evo_builtins.str:
         raise EvoError("occurs requires two strings")
     return text.count(needle)
+
+# Streaming reductions and general numeric utilities (0.27).
+def fib(n):
+    _evo_int_args("fib",n)
+    if n<0:raise EvoError("fib requires a nonnegative integer")
+    a,b=0,1
+    for bit in _evo_builtins.bin(n)[2:]:
+        c=a*(2*b-a);d=a*a+b*b
+        a,b=(c,d) if bit=="0" else (d,c+d)
+    return a
+
+def digits(n,radix=10):
+    _evo_int_args("digits",n,radix)
+    if n<0 or not 2<=radix<=36:
+        raise EvoError("digits requires n>=0 and radix in [2,36]")
+    if n==0:return [0]
+    out=[]
+    while n:
+        n,r=_evo_builtins.divmod(n,radix)
+        out.append(r)
+    out.reverse()
+    return out
+
+def prod(values):
+    total=1
+    for value in values:
+        kind=_evo_number(value)
+        total*=value if kind is _evo_builtins.int else _evo_fraction(value)
+    return _evo_round_number(total)
+
+def scanmax(values,initial,fn):
+    if not _evo_builtins.callable(fn):raise EvoError("scanmax requires a callable")
+    acc=initial;seen=False;best=None
+    for value in values:
+        acc=fn(acc,value)
+        if not seen or acc>best:best=acc
+        seen=True
+    if not seen:raise EvoError("scanmax requires a nonempty iterable")
+    return best
+
+def guardfold(values,initial,fn,predicate):
+    if not (_evo_builtins.callable(fn) and _evo_builtins.callable(predicate)):
+        raise EvoError("guardfold requires two callables")
+    acc=initial
+    for value in values:
+        acc=fn(acc,value)
+        if not predicate(acc):return None
+    return acc
+
+def maxrun(values,fn):
+    if not _evo_builtins.callable(fn):raise EvoError("maxrun requires a callable")
+    iterator=_evo_builtins.iter(values)
+    try:prev=_evo_builtins.next(iterator)
+    except StopIteration:return 0
+    best=size=1
+    for value in iterator:
+        size=size+1 if fn(prev,value) else 1
+        if size>best:best=size
+        prev=value
+    return best
+
+def runheads(values,fn):
+    if not _evo_builtins.callable(fn):raise EvoError("runheads requires a callable")
+    iterator=_evo_builtins.iter(values)
+    try:prev=_evo_builtins.next(iterator)
+    except StopIteration:return []
+    result=[prev]
+    for value in iterator:
+        if not fn(prev,value):result.append(value)
+        prev=value
+    return result
 
 def _evo_number(value):
     kind=_evo_builtins.type(value)

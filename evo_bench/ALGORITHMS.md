@@ -69,3 +69,9 @@ vs 74283. The added explanation therefore costs more uncached input tokens
 than the 205 source-token saving on these reference solutions. This is a
 cold prompt-text comparison, not provider billing: amortized shared context,
 selective guidance and actual generation/retry behavior remain to be tested.
+
+## 0.27 follow-up
+
+See [ALGORITHMS_027.md](ALGORITHMS_027.md) for streaming reductions, fast
+number theory, and current reference/guide measurements. The original
+0.24 time/space observations above describe the archived implementations.

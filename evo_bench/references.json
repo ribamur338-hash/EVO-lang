@@ -1,7 +1,7 @@
 {
   "adjacent_dedup": {
     "evo": {
-      "main.evo": "solve(x)=runs(x,(a,b)=>a==b).map(it[0])"
+      "main.evo": "solve(x)=runheads(x,(a,b)=>a==b)"
     },
     "python": {
       "main.py": "def solve(x):return [v for i,v in enumerate(x) if i==0 or v!=x[i-1]]"
@@ -17,7 +17,7 @@
   },
   "balanced_parens": {
     "evo": {
-      "main.evo": "fn solve(x):\n    n=0\n    for c in x:\n        n+=c==\"(\"?1:-1\n        if n<0:\n            return false\n    return n==0"
+      "main.evo": "solve(x)=guardfold(x,0,(a,c)=>a+(c==\"(\"?1:-1),a=>a>=0)==0"
     },
     "python": {
       "main.py": "def solve(x):\n n=0\n for c in x:\n  n+=1 if c=='(' else -1\n  if n<0:return False\n return n==0"
@@ -41,7 +41,7 @@
   },
   "chunk_groups": {
     "evo": {
-      "main.evo": "solve(x)=chunks(x[0],x[1])"
+      "main.evo": "solve(x)=apply(chunks,x)"
     },
     "python": {
       "main.py": "def solve(x):return [x[0][i:i+x[1]] for i in range(0,len(x[0]),x[1])]"
@@ -73,7 +73,7 @@
   },
   "digit_product": {
     "evo": {
-      "main.evo": "solve(x)=fold(list(str(x)),1,(a,v)=>a*int(v))"
+      "main.evo": "solve(x)=prod(digits(x))"
     },
     "python": {
       "main.py": "def solve(x):\n r=1\n for v in str(x):r*=int(v)\n return r"
@@ -89,7 +89,7 @@
   },
   "digit_sum": {
     "evo": {
-      "main.evo": "solve(x)=list(str(x)).sum(int(it))"
+      "main.evo": "solve(x)=digits(x).sum"
     },
     "python": {
       "main.py": "def solve(x):return sum(map(int,str(x)))"
@@ -153,7 +153,7 @@
   },
   "fibonacci_n": {
     "evo": {
-      "main.evo": "solve(x)=fold(range(x),[0,1],(a,i)=>[a[1],a.sum])[0]"
+      "main.evo": "solve(x)=fib(x)"
     },
     "python": {
       "main.py": "def solve(x):\n a,b=0,1\n for _ in range(x):a,b=b,a+b\n return a"
@@ -177,7 +177,7 @@
   },
   "fizzbuzz": {
     "evo": {
-      "main.evo": "solve(x)=list(1..(x+1)).map(it%15==0?\"FizzBuzz\":it%3==0?\"Fizz\":it%5==0?\"Buzz\":str(it))"
+      "main.evo": "solve(x)=(1..(x+1)).map(it%15==0?\"FizzBuzz\":it%3==0?\"Fizz\":it%5==0?\"Buzz\":str(it))"
     },
     "python": {
       "main.py": "def solve(x):return ['FizzBuzz' if i%15==0 else 'Fizz' if i%3==0 else 'Buzz' if i%5==0 else str(i) for i in range(1,x+1)]"
@@ -265,7 +265,7 @@
   },
   "longest_run": {
     "evo": {
-      "main.evo": "solve(x)=max([0]+runs(x,(a,b)=>a<b).map(it.len))"
+      "main.evo": "solve(x)=maxrun(x,(a,b)=>a<b)"
     },
     "python": {
       "main.py": "def solve(x):\n if not x:return 0\n b=n=1\n for i in range(1,len(x)):\n  n=n+1 if x[i]>x[i-1] else 1\n  b=max(b,n)\n return b"
@@ -289,7 +289,7 @@
   },
   "max_subarray": {
     "evo": {
-      "main.evo": "solve(x)=max(scan(x,0,(a,v)=>max(v,a+v)))"
+      "main.evo": "solve(x)=scanmax(x,0,(a,v)=>max(v,a+v))"
     },
     "python": {
       "main.py": "def solve(x):\n s=b=x[0]\n for v in x[1:]:s=max(v,s+v);b=max(b,s)\n return b"
@@ -623,7 +623,7 @@
   },
   "repair_off_by_one": {
     "evo": {
-      "main.evo": "solve(x)=list(1..(x+1)).sum"
+      "main.evo": "solve(x)=sum(1..(x+1))"
     },
     "python": {
       "main.py": "def solve(x):return sum(range(1,x+1))"

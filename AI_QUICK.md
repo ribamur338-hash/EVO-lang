@@ -1,4 +1,4 @@
-# EVO 0.24 quick guide
+# EVO 0.27 quick guide
 EVO compiles to Python 3.10+. Use trusted code only. Read AI_GUIDE.md for full semantics. No invented commands.
 - UTF-8; ASCII identifiers; # comments; 4-space indentation, colon blocks, one statement per line. No semicolons. Literals true,false,null; strings in quotes; lists [1,2], maps {"a":1}.
 - Assignment x=1, x+=2, x++, x--, xs[0]=3, m["a"]+=1. Index from 0, negative indices and slices on reads. No field/slice writes.
@@ -13,6 +13,7 @@ EVO compiles to Python 3.10+. Use trusted code only. Read AI_GUIDE.md for full s
 - fold(xs,0,(a,x)=>a+x), chunks(xs,3), partition(xs,x=>x>0) -> [yes,no], clamp(x,0,10). Lists/map methods append,get,etc. len,sum,min,max,abs,round,range,sorted,int,float,str,bool.
 - gcd(a,b), lcm(a,b), factorial(n), isprime(n), primes(n) (strictly below n), base(x,b) (signed lowercase radix 2..36, no prefix), reverse(list_or_str), scan(xs,initial,(a,x)=>a+x) (successive accumulators excluding initial). Integer utilities reject bool/float; factorial/primes bounds nonnegative.
 - apply(f,args) calls f with positional list; rotate(xs,k) left (negative right; list/string); runs(xs,(a,b)=>a<b) groups consecutive pairs; median(xs) nonempty finite numeric list -> float; dist2(a,b) squared distance of equal-length numeric lists; occurs(s,needle) literal nonoverlapping count (empty needle len(s)+1); pow(a,b,m) modular power.
+- fib(n) exact nonnegative index; digits(n,b=10) most-significant-first nonnegative radix 2..36; prod(xs) finite numeric product (empty 1). scanmax(xs,init,step) max successive fold values, nonempty. guardfold(xs,init,step,valid) null on first failed post-update predicate, else final acc. maxrun(xs,pred) longest adjacent run length (empty 0); runheads(xs,pred) first item each run. Callbacks as for fold/runs; no stored scan/groups.
 - JSON json.parse(s), json.stringify(x), json.read(path), json.write(path,x). CSV csv.parse(s), csv.stringify(rows), csv.read(path), csv.write(path,rows); cells strings; optional column order/separator. read_text(path), write_text(path,s). Regex s~pattern, rx.scan(s,p), rx.replace(s,p,literal).
 - try: indented body; catch e: indented body (e is error text); finally: optional body. raise "error". assert condition[,message]; throws expr; test name: indented asserts. test blocks run only with test command.
 - python evo.py check file.evo; lint file.evo [--hints|--json]; run file.evo; test file.evo; compile file.evo -o standalone.py. fix file.evo previews narrow module-name typo corrections, --apply writes after review. Lint is partial, not proof.
