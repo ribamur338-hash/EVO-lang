@@ -1,8 +1,35 @@
-# EVO 0.12 — coding-agent language guide
+# EVO 0.13 — coding-agent language guide
 
 ## Contract
 
 Write only the implemented syntax listed below. Use the smallest clear, correct program. Prefer native EVO aggregations when they accurately express the intended work. Run the program and test expected outputs. Proposed instructions are not accepted as language features until implemented and tested.
+
+## Compact reference and restricted data profile (0.13)
+
+Use `python evo.py guide` for the short agent reference, and `python evo.py spec`
+for JSON lexer/precedence/type/policy facts. grammar.ebnf describes the
+hand-written source parser; contextual constraints and compiler validation
+remain authoritative. It does not generate a parser or certify constrained decoding.
+
+    python evo.py audit file.evo
+    python evo.py run file.evo --profile data
+    python evo.py test file.evo --profile data
+
+The audit is nonexecuting and inspects the emitted AST (including function
+bodies, except code removed by compiler literal folding). The profile blocks
+all imports, unexpected AST forms, unapproved attributes, and names outside
+the explicit builtins/utilities or syntactic bindings. Runtime executes only
+the body, with a reduced builtins namespace and in-memory json/csv/rx proxies.
+It does not load source dependencies. A name bound in another scope may pass
+the lexical audit yet raise at runtime; it cannot fall back to a removed host
+builtin. See spec for the precise allowlists. No filesystem/network capability
+is exposed through the documented data-profile APIs. Diagnostics: P101 import,
+P102 unavailable name, P103 unavailable attribute, P104 unsupported AST form.
+Ordinary run and compile remain unchanged and unrestricted.
+
+**Not a sandbox or security guarantee.** There is no operating-system
+isolation, time/memory limit, or proof against all Python/runtime attacks.
+Run trusted code only; use external isolation for untrusted agents.
 
 ## Lexical conventions
 

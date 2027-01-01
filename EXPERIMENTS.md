@@ -143,3 +143,14 @@ The included benchmark is a first controlled test of six small complete programs
   tests under provisioned, version-pinned external runtimes.
 - Feedback lengths are separate from actual provider generation and repair
   usage; no AI repair-cost claim from static repair tests.
+
+
+## Adopted in 0.13
+
+- Publish a contextual EBNF and machine-readable lexer/precedence facts;
+  the hand-written parser remains executable authority.
+- Tokenize both guides with the same encodings. The short guide is a
+  context-size optimization, not proven equivalent model teachability.
+- Opt-in data profile: generated AST allowlist and reduced namespace,
+  not OS isolation. Regression checks cover approved output equivalence
+  and selected denials. Resource limits and capability sandbox remain open.

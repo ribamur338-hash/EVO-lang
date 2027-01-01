@@ -1,4 +1,4 @@
-"""EVO 0.12 experimental: lexer, parser, Python transpiler and run/check CLI."""
+"""EVO 0.13 experimental: lexer, parser, Python transpiler and run/check CLI."""
 import argparse
 import ast
 import keyword
@@ -446,10 +446,29 @@ def _source_location(exc,compiler,filename):
 def _source_line(exc,compiler,filename):
     return _source_location(exc,compiler,filename)[1]
 
-def _execute(src,filename):
+def audit_source(src,filename="<EVO>"):
+    from evo_policy import audit
+    compiler=Compiler(src)
+    code=compiler.compile()
+    return audit(code,compiler.source_lines,filename)
+
+def _execute(src,filename,profile=None):
     filename=str(filename)
-    compiler,code=_prepare(src,filename)
-    namespace={"__name__":"__main__"}
+    if profile=="data":
+        from evo_policy import audit,namespace as data_namespace,PolicyError
+        compiler=Compiler(src)
+        code=compiler.compile()
+        issues=audit(code,compiler.source_lines,filename)
+        if issues:
+            issue=issues[0]
+            raise PolicyError(f"Line {issue['line']} {issue['code']}: {issue['message']}")
+        # Keep the original line offsets while omitting both host imports.
+        code="\n\n"+code.split("\n",2)[2]
+        namespace=data_namespace()
+    elif profile is None:
+        compiler,code=_prepare(src,filename)
+        namespace={"__name__":"__main__"}
+    else:raise ValueError(f"Unknown profile: {profile}")
     try:
         exec(compile(code,filename,"exec"),namespace)
     except Exception as exc:
@@ -459,12 +478,12 @@ def _execute(src,filename):
         raise
     return compiler,namespace
 
-def run(src,filename="<EVO>"):
+def run(src,filename="<EVO>",profile=None):
     # EVO executes generated Python. This is NOT a security sandbox.
-    _execute(src,filename)
+    _execute(src,filename,profile)
 
-def run_tests(src,filename="<EVO>"):
-    compiler,namespace=_execute(src,filename)
+def run_tests(src,filename="<EVO>",profile=None):
+    compiler,namespace=_execute(src,filename,profile)
     if not compiler.tests:
         print("No EVO tests found.")
         return 1
@@ -487,22 +506,40 @@ def run_tests(src,filename="<EVO>"):
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
     sub=parser.add_subparsers(dest="command",required=True)
-    for name in ("run","check","compile","test","lint","fix"):
+    for name in ("run","check","compile","test","lint","fix","audit"):
         p=sub.add_parser(name);p.add_argument("file",type=Path)
         if name=="compile":p.add_argument("-o","--output",type=Path)
         if name=="lint":
             p.add_argument("--json",action="store_true")
             p.add_argument("--hints",action="store_true")
         if name=="fix":p.add_argument("--apply",action="store_true")
+        if name in ("run","test"):p.add_argument("--profile",choices=("data",))
+        if name=="audit":p.add_argument("--json",action="store_true")
+    sub.add_parser("spec",help="emit machine-readable grammar metadata")
+    sub.add_parser("guide",help="print compact agent guide")
     args=parser.parse_args()
     try:
+        if args.command=="spec":
+            from evo_spec import manifest
+            print(_cli_json.dumps(manifest(),separators=(",",":")))
+            return 0
+        if args.command=="guide":
+            print(Path(__file__).with_name("AI_QUICK.md").read_text(encoding="utf-8"),end="")
+            return 0
         src=args.file.read_text(encoding="utf-8-sig")
+        if args.command=="audit":
+            issues=audit_source(src,str(args.file))
+            if args.json:print(_cli_json.dumps(issues,separators=(",",":")))
+            elif issues:
+                for d in issues:print(f"{d['file']}:{d['line']} {d['code']}: {d['message']}")
+            else:print("Data profile audit passed (not a sandbox).")
+            return int(bool(issues))
         if args.command=="fix":
             from evo_repair import cli
             return cli(args.file,args.apply)
-        if args.command=="run":run(src,str(args.file))
+        if args.command=="run":run(src,str(args.file),args.profile)
         elif args.command=="check":transpile(src,str(args.file));print("Valid EVO syntax")
-        elif args.command=="test":return run_tests(src,str(args.file))
+        elif args.command=="test":return run_tests(src,str(args.file),args.profile)
         elif args.command=="lint":
             diagnostics=lint_source(src,str(args.file))
             if args.json:print(_cli_json.dumps(diagnostics,ensure_ascii=False,separators=(",",":")))

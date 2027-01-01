@@ -1,6 +1,6 @@
 # EVO — experimental AI-first programming language
 
-**Milestone 0.12 (module-aware diagnostics and assisted repair).**
+**Milestone 0.13 (compact agent context, grammar and data profile).**
 
 EVO is designed to minimize end-to-end software development time for language models, not merely source length. The language changes in response to token counts, executable correctness, generation reliability and runtime measurements.
 
@@ -21,6 +21,14 @@ Extract this archive, then open a terminal in its root:
 The last command needs `tiktoken` (install using `python -m pip install tiktoken`). It creates `evo_full_program_results.json`. Without it, `python benchmark.py` measures characters, output equality and local runtime instead.
 
 **Trust boundary:** EVO executes transpiled Python in the current process or as a standalone Python file. It is not a secure sandbox. Run only trusted source code. Generated programs have ordinary user-level filesystem privileges.
+
+## Changes in 0.13
+
+- Added `grammar.ebnf` and `python evo.py spec` with machine-readable lexer, operator precedence, type and policy facts. EBNF documents the hand-written parser with contextual constraints; it is not a generated parser or an exhaustive proof of grammar equivalence.
+- Added compact `AI_QUICK.md` (`python evo.py guide`) for agent context; use the full guide for detailed semantics.
+- New `python evo.py audit file.evo` (optional `--json`) and `run/test file.evo --profile data`. The opt-in data profile rejects imports, file/host names, unapproved attributes and unknown generated AST constructs before execution. It runs the emitted body with a reduced builtins/helper namespace, including in-memory JSON/CSV/regex. **Not a security sandbox**; no resource limits or isolation. Run only trusted source.
+- `python benchmark_context.py` measures guide/grammar token lengths; 12 trusted examples match between normal/data execution, 2 file-access examples and 12 adversarial policy cases are rejected. This is a regression suite, not a security certification or model-generation benchmark.
+- Added a competitive evaluation protocol and optional guide/profile metadata to the offline evaluator. External compiler and independent model trials remain pending.
 
 ## Changes in 0.12
 
@@ -115,7 +123,7 @@ The last command needs `tiktoken` (install using `python -m pip install tiktoken
 | 0.1 Grammar and execution | Dedicated lexer, Pratt expression compiler, indentation-based statements, diagnostics, run/check/lint CLI and optional function contracts | Full formal grammar, comprehensive static type checker, independent AST interpreter |
 | 0.2 Standard library | Lists/maps, aggregation, text/JSON files, standard numeric functions, math | Networking, GUI, databases, concurrency, package system |
 | 0.3 Transpiler and optimization | Standalone Python output, half-open ranges, guarded fused aggregation, literal-boolean folding | Native compiler, broader optimizer passes, standalone source maps, performance guarantees |
-| 0.4 Comparisons | Fourteen complete executable programs, paired Python references, sixty-four test methods, optional token counts | Blind model evaluations, larger programs, hidden tests, other runtimes |
+| 0.4 Comparisons | Fourteen complete executable programs, paired Python references, sixty-nine test methods, optional token counts | Blind model evaluations, larger programs, hidden tests, other runtimes |
 
 ## First program
 
@@ -138,6 +146,8 @@ Output:
 - `evo.py`: compiler front end and command line.
 - `evo_runtime.py`: runtime helpers, function contracts and UTF-8/JSON I/O.
 - `evo_lint.py`: optional nonexecuting, module-aware static analysis.
+- `evo_policy.py`: restrictive data-profile audit and namespace.
+- `grammar.ebnf`, `evo_spec.py`, `AI_QUICK.md`: grammar, manifest and compact agent context.
 - `evo_repair.py`: review-first candidate typo repairs.
 - `AI_GUIDE.md`: English language specification intended for coding agents.
 - `EXPERIMENTS.md`: candidate-instruction design and validation protocol.
@@ -154,6 +164,7 @@ Output:
 - `benchmark_modules.py`, `benchmark_functions.py`, `benchmark_types.py`: modules, higher-order utilities and runtime contracts/static diagnostics.
 - `benchmark_agents.py`: same-tokenizer snippets for AI-oriented languages (external references lexical only).
 - `benchmark_repairs.py`: verified and deliberately refused repair scenarios.
+- `benchmark_context.py`: guide token counts and data-profile regression.
 - `native_tests/`: example native EVO tests.
 - `AGENTS.md`: lightweight instructions for coding agents.
 - `LICENSE`: MIT license.

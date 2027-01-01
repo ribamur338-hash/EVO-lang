@@ -536,4 +536,81 @@ class Tests(unittest.TestCase):
             self.assertEqual(len(result['accepted']),2)
             self.assertEqual(result['remaining'],[])
             self.assertEqual(result['source'],'import lib as p\nprint p.total(1)\nprint p.total(2)')
+    def test_data_profile_computation(self):
+        sources=[
+            'fn int twice(int x)=>x*2\nprint twice(3)',
+            'xs=[1,2,3]\nxs[0]++\nprint xs.map(it*2)\nprint xs.group(it%2)\nprint xs.asc(it)',
+            'print fold([1,2,3],0,(a,x)=>a+x)\nprint chunks([1,2,3],2)\nprint [1,2]@[3,4]',
+            'print json.stringify(json.parse("[1,2]"))\nprint csv.parse("x\\n1")\nprint rx.scan("x1","[0-9]")',
+            'try:\n    raise "bad"\ncatch e:\n    print e\nfinally:\n    print "done"\nprint int("bad")!?0',
+            'fn f(x):\n    for i in x:\n        if i==2:\n            continue\n        print i\nf(4)',
+            'xs=[]\nxs.append(1)\nprint xs\nprint "a,b".split(",")'
+        ]
+        for source in sources:
+            with self.subTest(source=source):
+                self.assertEqual(evo.audit_source(source),[])
+                with contextlib.redirect_stdout(io.StringIO()) as out:evo.run(source,profile='data')
+                self.assertEqual(out.getvalue(),run(source))
+    def test_data_profile_rejections(self):
+        from evo_policy import PolicyError
+        cases=[
+            ('import missing','P101'),('import math','P101'),
+            ('print open("x")','P102'),('print Path("x")','P102'),
+            ('print eval("1")','P102'),('print globals()','P102'),
+            ('print getattr(json,"read")','P102'),('write_text("x","y")','P102'),
+            ('print json.read("x")','P103'),('csv.write("x",[])','P103'),
+            ('j=json\nprint j.read("x")','P103'),('print "{}".format(1)','P103'),
+        ]
+        for source,code in cases:
+            with self.subTest(source=source):
+                issues=evo.audit_source(source)
+                self.assertIn(code,[d['code'] for d in issues])
+                with self.assertRaises(PolicyError):evo.run(source,profile='data')
+        # A name bound in another scope cannot fall back to a host builtin.
+        source='fn f(open)=>open\nprint open("missing")'
+        self.assertEqual(evo.audit_source(source),[])
+        with self.assertRaises(NameError):evo.run(source,profile='data')
+    def test_data_profile_cli_preflight(self):
+        import json
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d);main=root/'main.evo';marker=root/'marker.txt'
+            main.write_text('print "not executed"\nwrite_text("marker.txt","bad")')
+            report=self.module_command(root,'audit','--json')
+            self.assertEqual(report.returncode,1)
+            self.assertEqual(json.loads(report.stdout)[0]['code'],'P102')
+            result=self.module_command(root,'run','--profile','data')
+            self.assertEqual(result.returncode,1)
+            self.assertEqual(result.stdout,'')
+            self.assertFalse(marker.exists())
+            main.write_text('test good:\n    assert [1,2].sum==3')
+            result=self.module_command(root,'test','--profile','data')
+            self.assertEqual(result.returncode,0,result.stderr)
+            self.assertIn('1/1 tests passed.',result.stdout)
+    def test_spec_and_guide(self):
+        import json
+        from evo_spec import manifest
+        from evo_policy import BUILTINS
+        spec=manifest()
+        self.assertEqual(spec['expressions']['binary_binding_power'],evo.OPS)
+        self.assertEqual(set(spec['types']),evo.TYPES)
+        self.assertEqual(set(spec['assignment_operators']),evo.ASSIGNMENTS)
+        self.assertEqual(set(spec['data_profile']['builtins']),BUILTINS)
+        self.assertTrue((ROOT/spec['grammar']).is_file())
+        for cmd in ('spec','guide'):
+            p=subprocess.run([sys.executable,str(ROOT/'evo.py'),cmd],capture_output=True,text=True)
+            self.assertEqual(p.returncode,0,p.stderr)
+            if cmd=='spec':self.assertEqual(json.loads(p.stdout)['version'],'0.13')
+            else:self.assertEqual(p.stdout,(ROOT/'AI_QUICK.md').read_text())
+    def test_grammar_conformance_examples(self):
+        for source in ('fn int f(int x=1)=>x+2','fn f():\n    return 1',
+                       'x=(a,b)=>a+b','x=()=>1','x={"a":[1,2,]}',
+                       'if true:\n    x=1\nelif false:\n    x=2\nelse:\n    x=3',
+                       'try:\n    raise "x"\ncatch e:\n    print e',
+                       'xs=[1,2]\nxs[0]++','print [1,2].sum(it if it>1)'):
+            with self.subTest(source=source):evo.transpile(source)
+        for source in ('fn f(a=1,b)=>a','fn f(a,a)=>a','x=1;print x',
+                       'x=1<2<3','test a:\n    assert true\ntest a:\n    assert true',
+                       'xs=[1,2]\nxs[0:1]=[]','print [1,2].map(it if it>1)',
+                       'try:\n    print 1','if true:\n\tprint 1'):
+            with self.subTest(source=source),self.assertRaises(evo.EvoSyntax):evo.transpile(source)
 if __name__=="__main__":unittest.main()

@@ -40,3 +40,8 @@ null, never as zero. The evaluator does not call an AI or collect provider
 metadata automatically. It does not measure model reasoning or hidden tokens
 unless included in the caller's counters. Use an external isolated environment
 for actual untrusted model candidates.
+
+For EVO, optional --guide quick or --guide full records the selected reference's
+token length (not actual prompt/provider usage). Optional --profile data runs
+trusted candidates under the restricted data profile, not a sandbox.
+See COMPETITIVE.md for the planned version-pinned cross-language trial protocol.

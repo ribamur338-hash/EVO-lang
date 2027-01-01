@@ -1,0 +1,23 @@
+"""Machine-readable facts taken from the implementation, not a second parser."""
+import evo
+import evo_policy
+
+def manifest():
+    return {
+        "version":"0.13",
+        "grammar":"grammar.ebnf",
+        "grammar_authority":"hand-written compiler; EBNF is a contextual approximation",
+        "lexer":{"pattern":evo.TOKEN.pattern,"identifier":evo.NAME.pattern,
+                 "reserved":sorted(evo.RESERVED),"forbidden_prefixes":["__","_evo_"],
+                 "indentation":"spaces","statement_separator":"newline"},
+        "expressions":{"binary_binding_power":evo.OPS,
+                       "right_associative":["**","!?"],
+                       "comparison_nonchaining":sorted(evo.COMPARISONS),
+                       "prefix_binding_power":{"not":25,"!":25,"+":55,"-":55},
+                       "ternary_binding_power":5,"arrow_min_binding_power":0},
+        "types":sorted(evo.TYPES),
+        "assignment_operators":sorted(evo.ASSIGNMENTS),
+        "data_profile":{"builtins":sorted(evo_policy.BUILTINS),"utilities":sorted(evo_policy.UTILITIES),
+                        "namespaces":evo_policy.NAMESPACES,"methods":sorted(evo_policy.METHODS),
+                        "imports":False,"sandbox":False}
+    }
