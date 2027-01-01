@@ -36,3 +36,10 @@
 
 The initial 100-task public set is preparation, not evidence that EVO saves
 end-to-end AI cost or achieves higher first-attempt success.
+
+0.19 adds an offline ledger for the public-corpus pilot: see README.md for
+plan creation and record schema. It validates plan identity and attempt
+sequence, but does not independently verify scores, provider usage, API
+budgets or execution isolation. Private evaluator integration remains future
+work. Preserve raw provider receipts and evaluator evidence separately with
+appropriate privacy controls.

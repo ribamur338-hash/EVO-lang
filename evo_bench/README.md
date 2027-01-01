@@ -1,4 +1,4 @@
-# EVO-Bench — public development corpus v0.18
+# EVO-Bench — public development corpus v0.19
 
 100 task prompts, 300 explicitly authored input/expected-output cases,
 100 EVO references and 100 Python references. Categories:
@@ -55,8 +55,7 @@ equivalent Python and JS filename conventions apply. Do **not** use
 temporary directories and timeouts do not prevent arbitrary access or
 resource abuse. No external API or model is called. The JavaScript runner is
 optional; full reference and repair-starter corpus is EVO/Python only.
-The next version will automate trial recording; actual model trials require
-external isolation and separately approved API budget.
+Actual model trials require external isolation and separately approved API budget.
 
 ## Reproduce
 
@@ -68,7 +67,7 @@ Manifest hashes detect accidental changes; they are not cryptographic proof
 of third-party authorship or secrecy. See PROTOCOL.md for a future independent
 evaluation and contribution procedure.
 
-## Initial reference results (local, hand-authored)
+## Historical 0.18 reference results (local, hand-authored)
 
 Both languages pass 100/100 tasks and 300/300 cases. All 20 known-broken
 starters (10 tasks x 2 languages) fail at least one case.
@@ -88,4 +87,52 @@ EVO is shorter on 79, tied on 2 and longer on 19 (o200k_base).
 The reference implementations are not guaranteed token-optimal, and this
 corpus was designed by the EVO authors. These figures are descriptive of
 the supplied sources only, not a general language ranking or model savings.
-Algorithms are a clear area for further work.
+## 0.19 reference results
+
+Tasks, cases and all Python source references are unchanged; archived 0.18
+references and manifest permit a reproducible comparison.
+
+    python -m evo_bench.compare --out evo_bench_compare_results.json
+
+| Category | EVO 0.18 | EVO 0.19 | Python (o200k_base) |
+|---|---:|---:|---:|
+| Data | 227 | 227 | 436 |
+| Algorithms | 646 | 439 | 485 |
+| Mathematics | 310 | 310 | 343 |
+| Text and JSON | 154 | 139 | 185 |
+| Two-file projects | 395 | 395 | 507 |
+| Repairs | 89 | 89 | 115 |
+| Total | 1821 | 1599 | 2071 |
+
+cl100k_base totals: EVO 1587, Python 2068. o200k_base: 87 shorter,
+3 tied, 10 longer. cl100k_base: 88 shorter, 2 tied, 10 longer.
+Both languages pass 300/300 cases. These are source-token comparisons
+of hand-authored public references, not measured AI usage.
+
+## Offline trial ledger
+
+    python -m evo_bench.trials plan --provider fixture --model dummy --task size --repeats 1 --out plan.json
+    python -m evo_bench.trials prompt plan.json T0001
+    python -m evo_bench.trials summarize plan.json attempts.jsonl --out summary.json
+
+Plans freeze exact generation prompts, corpus hashes, model label/settings,
+seeded pair order, max attempts and declared output cap. Default kind is
+synthetic; use --kind model only when importing actual model trials. The
+ledger does not call models, grade code, enforce execution or API limits,
+verify provider receipts or attest the caller's claims.
+
+One JSON object per attempted generation in attempts.jsonl; for example,
+replace PLAN_SHA256 with the plan_id printed by the plan command:
+
+    {"plan_id":"PLAN_SHA256","trial_id":"T0001","attempt":1,"verdict":"fail","final":false,"usage":{"input_tokens":10,"output_tokens":5,"cost_microusd":4}}
+    {"plan_id":"PLAN_SHA256","trial_id":"T0001","attempt":2,"verdict":"pass","final":true,"usage":null}
+
+Verdicts: pass, fail, error, timeout. Attempts consecutive from 1, no
+attempts after final, pass always final. Optional elapsed_ms, source_sha256,
+feedback_sha256. Usage fields are nonnegative integers or null:
+input_tokens, output_tokens, cached_input_tokens (subset of input),
+cost_microusd (millionths of USD, caller-supplied). Unknown is not zero.
+The report counts all assigned trials, distinguishes pending from final
+failure, and returns complete usage totals only when every trial is terminal
+and all recorded attempts have the requested metric. Over-budget output
+is flagged but not prevented. Synthetic results are not model evidence.

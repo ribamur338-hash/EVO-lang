@@ -181,3 +181,14 @@ The included benchmark is a first controlled test of six small complete programs
 ## Adopted in 0.18
 
 - EVO-Bench frozen public development corpus, separated generation prompts, explicit expected JSON, EVO/Python references and deterministic hash manifest. Independent held-out tasks, externally isolated execution and real model-provider trials remain future milestones.
+
+## 0.19 — algorithm utilities and trial records
+
+The fixed public corpus (same task/case hashes and Python reference source)
+now uses eight reusable utilities across nine EVO reference changes.
+o200k_base: 1821 -> 1599 EVO tokens; algorithm category 646 -> 439
+(Python 2071 total, 485 algorithms). cl100k_base: 1812 -> 1587 EVO
+(Python 2068). All 600 reference executions matched expected results.
+These are hand-authored sources, not observed model generation savings.
+Offline ledger validates externally supplied evidence and marks synthetic plans;
+actual model access, independent held-out evidence and isolation remain pending.

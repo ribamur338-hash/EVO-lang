@@ -1,4 +1,4 @@
-# EVO 0.18 — coding-agent language guide
+# EVO 0.19 — coding-agent language guide
 
 ## Contract
 
@@ -471,6 +471,17 @@ CSV delimiter defaults to comma. Header names must be nonempty and unique; each 
 | `clamp(x,0,10)` | Constrain a numeric value to inclusive bounds |
 
 Fold and partition require callable arguments, consume an ordinary iterable in order, and invoke the callback exactly once per visited item. Fold returns the initial value unchanged on empty input; partition returns [[],[]]. Callback exceptions propagate. Chunks accepts ordinary iterables and a strictly positive integer size (not bool); creates new shallow lists, includes the final short group, and returns [] on empty input. Clamp requires finite integers/floats, not booleans, with lower bound <= upper bound; it returns an input or bound without rounding. These utilities do not themselves mutate inputs. Use only these canonical names.
+
+### Algorithm utilities (0.19)
+
+- `gcd(a,b)`, `lcm(a,b)`: nonnegative greatest common divisor / least common multiple; gcd(0,0)=0; lcm with zero=0. Signed integers accepted.
+- `factorial(n)`: nonnegative integer factorial; factorial(0)=1.
+- `isprime(n)`: integer primality; false for n<2. `primes(n)`: ascending primes strictly below nonnegative integer n.
+- `base(x,b)`: signed integer to lowercase string in radix 2..36; no prefix; zero is "0".
+- `reverse(x)`: reversed shallow list copy or string (Unicode code points, not grapheme clusters).
+- `scan(xs,initial,(a,x)=>a+x)`: list of successive left-fold accumulators, excluding initial; callback once per item in order, [] for empty input. Results hold accumulator references, not deep copies.
+
+Integer utilities reject booleans and floats. Utilities do not mutate inputs themselves; callbacks may. Large inputs can exhaust resources. No sandbox.
 
 ### Existing standard utilities
 

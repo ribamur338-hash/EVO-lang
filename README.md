@@ -1,6 +1,6 @@
 # EVO — experimental AI-first programming language
 
-**Milestone 0.18 (EVO-Bench public development corpus).**
+**Milestone 0.19 (algorithm utilities and offline trial ledger).**
 
 EVO is designed to minimize end-to-end software development time for language models, not merely source length. The language changes in response to token counts, executable correctness, generation reliability and runtime measurements.
 
@@ -21,6 +21,12 @@ Extract this archive, then open a terminal in its root:
 The last command needs `tiktoken` (install using `python -m pip install tiktoken`). It creates `evo_full_program_results.json`. Without it, `python benchmark.py` measures characters, output equality and local runtime instead.
 
 **Trust boundary:** EVO executes transpiled Python in the current process or as a standalone Python file. It is not a secure sandbox. Run only trusted source code. Generated programs have ordinary user-level filesystem privileges.
+
+## Changes in 0.19
+
+- Eight general-purpose utilities without new grammar: `gcd`, `lcm`, `factorial`, `isprime`, `primes`, `base`, `reverse`, `scan`. Available in the data profile and standalone compilation; see AI_GUIDE.md.
+- Nine EVO reference solutions shortened against the unchanged 100-task/300-case public corpus. Both languages passed 300/300 cases. EVO source tokens: 1599/1587 vs Python 2071/2068 (o200k_base/cl100k_base), 22.8%/23.3% lower. Algorithms: 439/434 vs Python 485/485. Run `python -m evo_bench.compare` to reproduce against archived 0.18 reference hashes.
+- New offline `python -m evo_bench.trials` plan/prompt/summarize commands freeze prompts and paired schedules, validate imported attempt records, and count first/final success, retries and caller-supplied usage/cost. Missing data stays unknown. No model calls, no AI-generated candidate execution, no security sandbox or independent results.
 
 ## Changes in 0.18
 

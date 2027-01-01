@@ -1,0 +1,832 @@
+{
+  "adjacent_dedup": {
+    "evo": {
+      "main.evo": "fn solve(x):\n    r=[]\n    for v in x:\n        if r.len==0 or r[-1]!=v:\n            r.append(v)\n    return r"
+    },
+    "python": {
+      "main.py": "def solve(x):return [v for i,v in enumerate(x) if i==0 or v!=x[i-1]]"
+    }
+  },
+  "arithmetic_series": {
+    "evo": {
+      "main.evo": "solve(x)=x[2]*(2*x[0]+(x[2]-1)*x[1])//2"
+    },
+    "python": {
+      "main.py": "def solve(x):return x[2]*(2*x[0]+(x[2]-1)*x[1])//2"
+    }
+  },
+  "balanced_parens": {
+    "evo": {
+      "main.evo": "fn solve(x):\n    n=0\n    for c in x:\n        n+=c==\"(\"?1:-1\n        if n<0:\n            return false\n    return n==0"
+    },
+    "python": {
+      "main.py": "def solve(x):\n n=0\n for c in x:\n  n+=1 if c=='(' else -1\n  if n<0:return False\n return n==0"
+    }
+  },
+  "binary_digits": {
+    "evo": {
+      "main.evo": "fn solve(x):\n    if x==0:\n        return \"0\"\n    s=\"\"\n    while x>0:\n        s=str(x%2)+s\n        x=x//2\n    return s"
+    },
+    "python": {
+      "main.py": "def solve(x):return bin(x)[2:]"
+    }
+  },
+  "ceil_div": {
+    "evo": {
+      "main.evo": "solve(x)=(x[0]+x[1]-1)//x[1]"
+    },
+    "python": {
+      "main.py": "def solve(x):return (x[0]+x[1]-1)//x[1]"
+    }
+  },
+  "chunk_groups": {
+    "evo": {
+      "main.evo": "solve(x)=chunks(x[0],x[1])"
+    },
+    "python": {
+      "main.py": "def solve(x):return [x[0][i:i+x[1]] for i in range(0,len(x[0]),x[1])]"
+    }
+  },
+  "clamp_bounds": {
+    "evo": {
+      "main.evo": "solve(x)=clamp(x[0],x[1],x[2])"
+    },
+    "python": {
+      "main.py": "def solve(x):return min(x[2],max(x[1],x[0]))"
+    }
+  },
+  "csv_rows": {
+    "evo": {
+      "main.evo": "solve(x)=csv.parse(x)"
+    },
+    "python": {
+      "main.py": "def solve(x):\n import csv,io\n return list(csv.DictReader(io.StringIO(x)))"
+    }
+  },
+  "difference_order": {
+    "evo": {
+      "main.evo": "solve(x)=x[0]\\x[1]"
+    },
+    "python": {
+      "main.py": "def solve(x):return list(dict.fromkeys(v for v in x[0] if v not in x[1]))"
+    }
+  },
+  "digit_product": {
+    "evo": {
+      "main.evo": "solve(x)=fold(list(str(x)),1,(a,v)=>a*int(v))"
+    },
+    "python": {
+      "main.py": "def solve(x):\n r=1\n for v in str(x):r*=int(v)\n return r"
+    }
+  },
+  "digit_runs": {
+    "evo": {
+      "main.evo": "solve(x)=rx.scan(x,\"[0-9]+\")"
+    },
+    "python": {
+      "main.py": "def solve(x):\n import re\n return re.findall('[0-9]+',x)"
+    }
+  },
+  "digit_sum": {
+    "evo": {
+      "main.evo": "solve(x)=list(str(x)).sum(int(it))"
+    },
+    "python": {
+      "main.py": "def solve(x):return sum(map(int,str(x)))"
+    }
+  },
+  "discount_floor": {
+    "evo": {
+      "main.evo": "solve(x)=x[0]*(100-x[1])//100"
+    },
+    "python": {
+      "main.py": "def solve(x):return x[0]*(100-x[1])//100"
+    }
+  },
+  "distance_squared": {
+    "evo": {
+      "main.evo": "solve(x)=(x[0][0]-x[1][0])**2+(x[0][1]-x[1][1])**2"
+    },
+    "python": {
+      "main.py": "def solve(x):return sum((a-b)**2 for a,b in zip(*x))"
+    }
+  },
+  "dot": {
+    "evo": {
+      "main.evo": "solve(x)=x[0]@x[1]"
+    },
+    "python": {
+      "main.py": "def solve(x):return sum(a*b for a,b in zip(*x))"
+    }
+  },
+  "elementwise": {
+    "evo": {
+      "main.evo": "solve(x)=x[0].*x[1]"
+    },
+    "python": {
+      "main.py": "def solve(x):return [a*b for a,b in zip(*x)]"
+    }
+  },
+  "evens": {
+    "evo": {
+      "main.evo": "solve(x)=x.filter(it%2==0)"
+    },
+    "python": {
+      "main.py": "def solve(x):return [v for v in x if v%2==0]"
+    }
+  },
+  "extrema": {
+    "evo": {
+      "main.evo": "solve(x)=[min(x),max(x)]"
+    },
+    "python": {
+      "main.py": "def solve(x):return [min(x),max(x)]"
+    }
+  },
+  "factorial": {
+    "evo": {
+      "main.evo": "fn solve(x):\n    r=1\n    for i in 1..(x+1):\n        r*=i\n    return r"
+    },
+    "python": {
+      "main.py": "def solve(x):\n r=1\n for i in range(1,x+1):r*=i\n return r"
+    }
+  },
+  "fibonacci_n": {
+    "evo": {
+      "main.evo": "fn solve(x):\n    a=0\n    b=1\n    for i in x:\n        c=a+b\n        a=b\n        b=c\n    return a"
+    },
+    "python": {
+      "main.py": "def solve(x):\n a,b=0,1\n for _ in range(x):a,b=b,a+b\n return a"
+    }
+  },
+  "first_above": {
+    "evo": {
+      "main.evo": "solve(x)=x[0].find(it>x[1])"
+    },
+    "python": {
+      "main.py": "def solve(x):return next((v for v in x[0] if v>x[1]),None)"
+    }
+  },
+  "first_index": {
+    "evo": {
+      "main.evo": "solve(x)=x[0].index(x[1])!?-1"
+    },
+    "python": {
+      "main.py": "def solve(x):return x[0].index(x[1]) if x[1] in x[0] else -1"
+    }
+  },
+  "fizzbuzz": {
+    "evo": {
+      "main.evo": "solve(x)=list(1..(x+1)).map(it%15==0?\"FizzBuzz\":it%3==0?\"Fizz\":it%5==0?\"Buzz\":str(it))"
+    },
+    "python": {
+      "main.py": "def solve(x):return ['FizzBuzz' if i%15==0 else 'Fizz' if i%3==0 else 'Buzz' if i%5==0 else str(i) for i in range(1,x+1)]"
+    }
+  },
+  "flatten_once": {
+    "evo": {
+      "main.evo": "solve(x)=x.flat"
+    },
+    "python": {
+      "main.py": "def solve(x):return [v for row in x for v in row]"
+    }
+  },
+  "frequency": {
+    "evo": {
+      "main.evo": "solve(x)=x.freq"
+    },
+    "python": {
+      "main.py": "def solve(x):return {v:x.count(v) for v in x}"
+    }
+  },
+  "gcd": {
+    "evo": {
+      "main.evo": "fn solve(x):\n    a=x[0]\n    b=x[1]\n    while b!=0:\n        c=a%b\n        a=b\n        b=c\n    return a"
+    },
+    "python": {
+      "main.py": "def solve(x):\n a,b=x\n while b:a,b=b,a%b\n return a"
+    }
+  },
+  "group_length": {
+    "evo": {
+      "main.evo": "solve(x)=x.group(str(it.len))"
+    },
+    "python": {
+      "main.py": "def solve(x):\n r={}\n for v in x:r.setdefault(str(len(v)),[]).append(v)\n return r"
+    }
+  },
+  "intersection_order": {
+    "evo": {
+      "main.evo": "solve(x)=x[0]&x[1]"
+    },
+    "python": {
+      "main.py": "def solve(x):return list(dict.fromkeys(v for v in x[0] if v in x[1]))"
+    }
+  },
+  "join_separator": {
+    "evo": {
+      "main.evo": "solve(x)=x[0].join(x[1])"
+    },
+    "python": {
+      "main.py": "def solve(x):return x[0].join(x[1])"
+    }
+  },
+  "json_default": {
+    "evo": {
+      "main.evo": "solve(x)=x.get(\"name\",\"unknown\")"
+    },
+    "python": {
+      "main.py": "def solve(x):return x.get('name','unknown')"
+    }
+  },
+  "json_parse": {
+    "evo": {
+      "main.evo": "solve(x)=json.parse(x)"
+    },
+    "python": {
+      "main.py": "def solve(x):\n import json\n return json.loads(x)"
+    }
+  },
+  "lcm": {
+    "evo": {
+      "main.evo": "fn solve(x):\n    n=max(x)\n    while n%x[0]!=0 or n%x[1]!=0:\n        n++\n    return n"
+    },
+    "python": {
+      "main.py": "def solve(x):\n import math\n return math.lcm(*x)"
+    }
+  },
+  "leap_year": {
+    "evo": {
+      "main.evo": "solve(x)=x%400==0 or (x%4==0 and x%100!=0)"
+    },
+    "python": {
+      "main.py": "def solve(x):return x%400==0 or (x%4==0 and x%100!=0)"
+    }
+  },
+  "longest_run": {
+    "evo": {
+      "main.evo": "fn solve(x):\n    if x.len==0:\n        return 0\n    n=1\n    b=1\n    for i in 1..x.len:\n        n=x[i]>x[i-1]?n+1:1\n        b=max(b,n)\n    return b"
+    },
+    "python": {
+      "main.py": "def solve(x):\n if not x:return 0\n b=n=1\n for i in range(1,len(x)):\n  n=n+1 if x[i]>x[i-1] else 1\n  b=max(b,n)\n return b"
+    }
+  },
+  "lowercase": {
+    "evo": {
+      "main.evo": "solve(x)=x.lower()"
+    },
+    "python": {
+      "main.py": "def solve(x):return x.lower()"
+    }
+  },
+  "matrix_product": {
+    "evo": {
+      "main.evo": "solve(x)=x[0]@x[1]"
+    },
+    "python": {
+      "main.py": "def solve(x):return [[sum(a*b for a,b in zip(row,col)) for col in zip(*x[1])] for row in x[0]]"
+    }
+  },
+  "max_subarray": {
+    "evo": {
+      "main.evo": "fn solve(x):\n    s=x[0]\n    b=s\n    for v in x[1:]:\n        s=max(v,s+v)\n        b=max(b,s)\n    return b"
+    },
+    "python": {
+      "main.py": "def solve(x):\n s=b=x[0]\n for v in x[1:]:s=max(v,s+v);b=max(b,s)\n return b"
+    }
+  },
+  "mean": {
+    "evo": {
+      "main.evo": "solve(x)=x.sum/x.len"
+    },
+    "python": {
+      "main.py": "def solve(x):return sum(x)/len(x)"
+    }
+  },
+  "median": {
+    "evo": {
+      "main.evo": "fn solve(x):\n    a=x.asc\n    n=a.len\n    return (a[(n-1)//2]+a[n//2])/2"
+    },
+    "python": {
+      "main.py": "def solve(x):\n a=sorted(x);n=len(a)\n return (a[(n-1)//2]+a[n//2])/2"
+    }
+  },
+  "merge_sorted": {
+    "evo": {
+      "main.evo": "solve(x)=(x[0]+x[1]).asc"
+    },
+    "python": {
+      "main.py": "def solve(x):return sorted(x[0]+x[1])"
+    }
+  },
+  "mod_power": {
+    "evo": {
+      "main.evo": "solve(x)=x[0]**x[1]%x[2]"
+    },
+    "python": {
+      "main.py": "def solve(x):return pow(*x)"
+    }
+  },
+  "module_balance": {
+    "evo": {
+      "helper.evo": "work(x)={\"net\":x[0]-x[1],\"profit\":x[0]>x[1]}",
+      "main.evo": "import helper as h\nsolve(x)=x.map(h.work(it))"
+    },
+    "python": {
+      "helper.py": "def work(x):return {'net':x[0]-x[1],'profit':x[0]>x[1]}",
+      "main.py": "from helper import work\ndef solve(x):return [work(v) for v in x]"
+    }
+  },
+  "module_duration": {
+    "evo": {
+      "helper.evo": "work(x)=[x//60,x%60]",
+      "main.evo": "import helper as h\nsolve(x)=x.map(h.work(it))"
+    },
+    "python": {
+      "helper.py": "def work(x):return [x//60,x%60]",
+      "main.py": "from helper import work\ndef solve(x):return [work(v) for v in x]"
+    }
+  },
+  "module_fullname": {
+    "evo": {
+      "helper.evo": "work(x)=x[0]+\" \"+x[1]",
+      "main.evo": "import helper as h\nsolve(x)=x.map(h.work(it))"
+    },
+    "python": {
+      "helper.py": "def work(x):return x[0]+' '+x[1]",
+      "main.py": "from helper import work\ndef solve(x):return [work(v) for v in x]"
+    }
+  },
+  "module_grade": {
+    "evo": {
+      "helper.evo": "work(x)=x>=60?\"pass\":\"fail\"",
+      "main.evo": "import helper as h\nsolve(x)=x.map(h.work(it))"
+    },
+    "python": {
+      "helper.py": "def work(x):return 'pass' if x>=60 else 'fail'",
+      "main.py": "from helper import work\ndef solve(x):return [work(v) for v in x]"
+    }
+  },
+  "module_inventory": {
+    "evo": {
+      "helper.evo": "work(x)=x[0]<x[1]",
+      "main.evo": "import helper as h\nsolve(x)=x.map(h.work(it))"
+    },
+    "python": {
+      "helper.py": "def work(x):return x[0]<x[1]",
+      "main.py": "from helper import work\ndef solve(x):return [work(v) for v in x]"
+    }
+  },
+  "module_invoice": {
+    "evo": {
+      "helper.evo": "work(x)=x[0]*x[1]",
+      "main.evo": "import helper as h\nsolve(x)=x.map(h.work(it))"
+    },
+    "python": {
+      "helper.py": "def work(x):return x[0]*x[1]",
+      "main.py": "from helper import work\ndef solve(x):return [work(v) for v in x]"
+    }
+  },
+  "module_level": {
+    "evo": {
+      "helper.evo": "work(x)=x>=80?\"high\":x>=50?\"mid\":\"low\"",
+      "main.evo": "import helper as h\nsolve(x)=x.map(h.work(it))"
+    },
+    "python": {
+      "helper.py": "def work(x):return 'high' if x>=80 else 'mid' if x>=50 else 'low'",
+      "main.py": "from helper import work\ndef solve(x):return [work(v) for v in x]"
+    }
+  },
+  "module_net": {
+    "evo": {
+      "helper.evo": "work(x)=x[0]-x[1]",
+      "main.evo": "import helper as h\nsolve(x)=x.map(h.work(it))"
+    },
+    "python": {
+      "helper.py": "def work(x):return x[0]-x[1]",
+      "main.py": "from helper import work\ndef solve(x):return [work(v) for v in x]"
+    }
+  },
+  "module_padding": {
+    "evo": {
+      "helper.evo": "work(x)=x<10?\"0\"+str(x):str(x)",
+      "main.evo": "import helper as h\nsolve(x)=x.map(h.work(it))"
+    },
+    "python": {
+      "helper.py": "def work(x):return str(x).zfill(2)",
+      "main.py": "from helper import work\ndef solve(x):return [work(v) for v in x]"
+    }
+  },
+  "module_point": {
+    "evo": {
+      "helper.evo": "work(x)=abs(x[0])+abs(x[1])",
+      "main.evo": "import helper as h\nsolve(x)=x.map(h.work(it))"
+    },
+    "python": {
+      "helper.py": "def work(x):return abs(x[0])+abs(x[1])",
+      "main.py": "from helper import work\ndef solve(x):return [work(v) for v in x]"
+    }
+  },
+  "module_shipping": {
+    "evo": {
+      "helper.evo": "work(x)=x>=5000?0:499",
+      "main.evo": "import helper as h\nsolve(x)=x.map(h.work(it))"
+    },
+    "python": {
+      "helper.py": "def work(x):return 0 if x>=5000 else 499",
+      "main.py": "from helper import work\ndef solve(x):return [work(v) for v in x]"
+    }
+  },
+  "module_stock_value": {
+    "evo": {
+      "helper.evo": "work(x)=x[\"qty\"]*x[\"price\"]",
+      "main.evo": "import helper as h\nsolve(x)=x.map(h.work(it))"
+    },
+    "python": {
+      "helper.py": "def work(x):return x['qty']*x['price']",
+      "main.py": "from helper import work\ndef solve(x):return [work(v) for v in x]"
+    }
+  },
+  "module_tax": {
+    "evo": {
+      "helper.evo": "work(x)=x*121//100",
+      "main.evo": "import helper as h\nsolve(x)=x.map(h.work(it))"
+    },
+    "python": {
+      "helper.py": "def work(x):return x*121//100",
+      "main.py": "from helper import work\ndef solve(x):return [work(v) for v in x]"
+    }
+  },
+  "module_temperature": {
+    "evo": {
+      "helper.evo": "work(x)=x*9/5+32",
+      "main.evo": "import helper as h\nsolve(x)=x.map(h.work(it))"
+    },
+    "python": {
+      "helper.py": "def work(x):return x*9/5+32",
+      "main.py": "from helper import work\ndef solve(x):return [work(v) for v in x]"
+    }
+  },
+  "module_trim_label": {
+    "evo": {
+      "helper.evo": "work(x)=x.strip().lower()",
+      "main.evo": "import helper as h\nsolve(x)=x.map(h.work(it))"
+    },
+    "python": {
+      "helper.py": "def work(x):return x.strip().lower()",
+      "main.py": "from helper import work\ndef solve(x):return [work(v) for v in x]"
+    }
+  },
+  "negative_count": {
+    "evo": {
+      "main.evo": "solve(x)=x.count(it<0)"
+    },
+    "python": {
+      "main.py": "def solve(x):return sum(v<0 for v in x)"
+    }
+  },
+  "normalize_spaces": {
+    "evo": {
+      "main.evo": "solve(x)=\" \".join(x.split())"
+    },
+    "python": {
+      "main.py": "def solve(x):return ' '.join(x.split())"
+    }
+  },
+  "palindrome": {
+    "evo": {
+      "main.evo": "fn solve(x):\n    for i in x.len:\n        if x[i]!=x[-1-i]:\n            return false\n    return true"
+    },
+    "python": {
+      "main.py": "def solve(x):return x==x[::-1]"
+    }
+  },
+  "parity": {
+    "evo": {
+      "main.evo": "solve(x)=x%2"
+    },
+    "python": {
+      "main.py": "def solve(x):return x%2"
+    }
+  },
+  "partition_sign": {
+    "evo": {
+      "main.evo": "solve(x)=partition(x,v=>v>=0)"
+    },
+    "python": {
+      "main.py": "def solve(x):return [[v for v in x if v>=0],[v for v in x if v<0]]"
+    }
+  },
+  "polynomial": {
+    "evo": {
+      "main.evo": "solve(x)=x[0]*x[3]**2+x[1]*x[3]+x[2]"
+    },
+    "python": {
+      "main.py": "def solve(x):return x[0]*x[3]**2+x[1]*x[3]+x[2]"
+    }
+  },
+  "positive_sum": {
+    "evo": {
+      "main.evo": "solve(x)=x.sum(it if it>0)"
+    },
+    "python": {
+      "main.py": "def solve(x):return sum(v for v in x if v>0)"
+    }
+  },
+  "prefix_sums": {
+    "evo": {
+      "main.evo": "fn solve(x):\n    r=[]\n    s=0\n    for v in x:\n        s+=v\n        r.append(s)\n    return r"
+    },
+    "python": {
+      "main.py": "def solve(x):\n import itertools\n return list(itertools.accumulate(x))"
+    }
+  },
+  "prime": {
+    "evo": {
+      "main.evo": "fn solve(x):\n    if x<2:\n        return false\n    for i in 2..x:\n        if x%i==0:\n            return false\n    return true"
+    },
+    "python": {
+      "main.py": "def solve(x):return x>=2 and all(x%i for i in range(2,x))"
+    }
+  },
+  "prime_count": {
+    "evo": {
+      "main.evo": "fn prime(n):\n    if n<2:\n        return false\n    for i in 2..n:\n        if n%i==0:\n            return false\n    return true\nsolve(x)=list(range(x)).count(prime(it))"
+    },
+    "python": {
+      "main.py": "def solve(x):return sum(n>=2 and all(n%i for i in range(2,n)) for n in range(x))"
+    }
+  },
+  "rect_overlap": {
+    "evo": {
+      "main.evo": "solve(x)=max(0,min(x[0][2],x[1][2])-max(x[0][0],x[1][0]))*max(0,min(x[0][3],x[1][3])-max(x[0][1],x[1][1]))"
+    },
+    "python": {
+      "main.py": "def solve(x):return max(0,min(x[0][2],x[1][2])-max(x[0][0],x[1][0]))*max(0,min(x[0][3],x[1][3])-max(x[0][1],x[1][1]))"
+    }
+  },
+  "repair_boundary": {
+    "evo": {
+      "main.evo": "solve(x)=x>=18"
+    },
+    "python": {
+      "main.py": "def solve(x):return x>=18"
+    }
+  },
+  "repair_divisor": {
+    "evo": {
+      "main.evo": "solve(x)=x[0]//x[1]"
+    },
+    "python": {
+      "main.py": "def solve(x):return x[0]//x[1]"
+    }
+  },
+  "repair_empty": {
+    "evo": {
+      "main.evo": "solve(x)=max(x)!?null"
+    },
+    "python": {
+      "main.py": "def solve(x):return max(x) if x else None"
+    }
+  },
+  "repair_index": {
+    "evo": {
+      "main.evo": "solve(x)=x[-1]"
+    },
+    "python": {
+      "main.py": "def solve(x):return x[-1]"
+    }
+  },
+  "repair_logic": {
+    "evo": {
+      "main.evo": "solve(x)=x>=1 and x<=10"
+    },
+    "python": {
+      "main.py": "def solve(x):return x>=1 and x<=10"
+    }
+  },
+  "repair_missing_key": {
+    "evo": {
+      "main.evo": "solve(x)=x.get(\"n\",0)"
+    },
+    "python": {
+      "main.py": "def solve(x):return x.get('n',0)"
+    }
+  },
+  "repair_null": {
+    "evo": {
+      "main.evo": "solve(x)=x??7"
+    },
+    "python": {
+      "main.py": "def solve(x):return 7 if x is None else x"
+    }
+  },
+  "repair_off_by_one": {
+    "evo": {
+      "main.evo": "solve(x)=list(1..(x+1)).sum"
+    },
+    "python": {
+      "main.py": "def solve(x):return sum(range(1,x+1))"
+    }
+  },
+  "repair_order": {
+    "evo": {
+      "main.evo": "solve(x)=x.asc"
+    },
+    "python": {
+      "main.py": "def solve(x):return sorted(x)"
+    }
+  },
+  "repair_sign": {
+    "evo": {
+      "main.evo": "solve(x)=abs(x[0]-x[1])"
+    },
+    "python": {
+      "main.py": "def solve(x):return abs(x[0]-x[1])"
+    }
+  },
+  "replace_literal": {
+    "evo": {
+      "main.evo": "solve(x)=x[0].replace(x[1],x[2])"
+    },
+    "python": {
+      "main.py": "def solve(x):return x[0].replace(x[1],x[2])"
+    }
+  },
+  "reverse_text": {
+    "evo": {
+      "main.evo": "fn solve(x):\n    s=\"\"\n    for c in x:\n        s=c+s\n    return s"
+    },
+    "python": {
+      "main.py": "def solve(x):return x[::-1]"
+    }
+  },
+  "rotate_left": {
+    "evo": {
+      "main.evo": "fn solve(x):\n    a=x[0]\n    if a.len==0:\n        return a\n    k=x[1]%a.len\n    return a[k:]+a[:k]"
+    },
+    "python": {
+      "main.py": "def solve(x):\n a,k=x\n if not a:return a\n k%=len(a)\n return a[k:]+a[:k]"
+    }
+  },
+  "row_totals": {
+    "evo": {
+      "main.evo": "solve(x)=x.map(it.sum)"
+    },
+    "python": {
+      "main.py": "def solve(x):return [sum(v) for v in x]"
+    }
+  },
+  "second_largest": {
+    "evo": {
+      "main.evo": "solve(x)=x.unique.desc[1]!?null"
+    },
+    "python": {
+      "main.py": "def solve(x):\n s=sorted(set(x),reverse=True)\n return s[1] if len(s)>1 else None"
+    }
+  },
+  "size": {
+    "evo": {
+      "main.evo": "solve(x)=x.len"
+    },
+    "python": {
+      "main.py": "def solve(x):return len(x)"
+    }
+  },
+  "sort_down": {
+    "evo": {
+      "main.evo": "solve(x)=x.desc"
+    },
+    "python": {
+      "main.py": "def solve(x):return sorted(x,reverse=True)"
+    }
+  },
+  "sort_up": {
+    "evo": {
+      "main.evo": "solve(x)=x.asc"
+    },
+    "python": {
+      "main.py": "def solve(x):return sorted(x)"
+    }
+  },
+  "sorted_keys": {
+    "evo": {
+      "main.evo": "solve(x)=sorted(x.keys())"
+    },
+    "python": {
+      "main.py": "def solve(x):return sorted(x)"
+    }
+  },
+  "spread": {
+    "evo": {
+      "main.evo": "solve(x)=max(x)-min(x)"
+    },
+    "python": {
+      "main.py": "def solve(x):return max(x)-min(x)"
+    }
+  },
+  "squared_sum": {
+    "evo": {
+      "main.evo": "solve(x)=x.sum(it*it)"
+    },
+    "python": {
+      "main.py": "def solve(x):return sum(v*v for v in x)"
+    }
+  },
+  "substring_count": {
+    "evo": {
+      "main.evo": "solve(x)=x[0].split(x[1]).len-1"
+    },
+    "python": {
+      "main.py": "def solve(x):return x[0].count(x[1])"
+    }
+  },
+  "symmetric_order": {
+    "evo": {
+      "main.evo": "solve(x)=x[0]^x[1]"
+    },
+    "python": {
+      "main.py": "def solve(x):return list(dict.fromkeys([v for v in x[0] if v not in x[1]]+[v for v in x[1] if v not in x[0]]))"
+    }
+  },
+  "transpose": {
+    "evo": {
+      "main.evo": "solve(x)=x.T"
+    },
+    "python": {
+      "main.py": "def solve(x):return [list(v) for v in zip(*x)]"
+    }
+  },
+  "trim": {
+    "evo": {
+      "main.evo": "solve(x)=x.strip()"
+    },
+    "python": {
+      "main.py": "def solve(x):return x.strip()"
+    }
+  },
+  "triple": {
+    "evo": {
+      "main.evo": "solve(x)=x.map(it*3)"
+    },
+    "python": {
+      "main.py": "def solve(x):return [v*3 for v in x]"
+    }
+  },
+  "union_order": {
+    "evo": {
+      "main.evo": "solve(x)=x[0]|x[1]"
+    },
+    "python": {
+      "main.py": "def solve(x):return list(dict.fromkeys(x[0]+x[1]))"
+    }
+  },
+  "unique_order": {
+    "evo": {
+      "main.evo": "solve(x)=x.unique"
+    },
+    "python": {
+      "main.py": "def solve(x):return list(dict.fromkeys(x))"
+    }
+  },
+  "uppercase": {
+    "evo": {
+      "main.evo": "solve(x)=x.upper()"
+    },
+    "python": {
+      "main.py": "def solve(x):return x.upper()"
+    }
+  },
+  "vowel_count": {
+    "evo": {
+      "main.evo": "solve(x)=list(x.lower()).count(it in \"aeiou\")"
+    },
+    "python": {
+      "main.py": "def solve(x):return sum(c in 'aeiou' for c in x.lower())"
+    }
+  },
+  "weighted_pairs": {
+    "evo": {
+      "main.evo": "solve(x)=x.sum(it[0]*it[1])"
+    },
+    "python": {
+      "main.py": "def solve(x):return sum(a*b for a,b in x)"
+    }
+  },
+  "words": {
+    "evo": {
+      "main.evo": "solve(x)=x.split()"
+    },
+    "python": {
+      "main.py": "def solve(x):return x.split()"
+    }
+  },
+  "zip_short": {
+    "evo": {
+      "main.evo": "solve(x)=x[0].zip(x[1])"
+    },
+    "python": {
+      "main.py": "def solve(x):return [list(v) for v in zip(*x)]"
+    }
+  }
+}

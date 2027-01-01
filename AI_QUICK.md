@@ -1,4 +1,4 @@
-# EVO 0.18 quick guide
+# EVO 0.19 quick guide
 EVO compiles to Python 3.10+. Use trusted code only. Read AI_GUIDE.md for full semantics. No invented commands.
 - UTF-8; ASCII identifiers; # comments; 4-space indentation, colon blocks, one statement per line. No semicolons. Literals true,false,null; strings in quotes; lists [1,2], maps {"a":1}.
 - Assignment x=1, x+=2, x++, x--, xs[0]=3, m["a"]+=1. Index from 0, negative indices and slices on reads. No field/slice writes.
@@ -11,6 +11,7 @@ EVO compiles to Python 3.10+. Use trusted code only. Read AI_GUIDE.md for full s
 - Collections: xs.len, xs.sum, xs.stats, xs.freq, xs.asc, xs.desc, xs.unique, xs.flat, xs.zip(ys). Implicit it: xs.map(it*2), xs.filter(it>0), xs.count(it>0), xs.any(it>0), xs.all(it>0), xs.group(it[0]), xs.find(it>0), xs.asc(it[0]), xs.unique(it[0]). xs.sum(it*it if it>0), xs.stats(it if it>0), xs.freq(it if it>0); only these 3 support guard. For callback use xs.map(f(it)). find returns null if no match. Stats gives count,sum,min,max,mean; empty min/max/mean null. Ordered sets a|b,a&b,a\b,a^b.
 - Numeric arrays: a@b dot/matrix product; a.*b elementwise or scalar multiplication; a.T transpose; a.shape dimensions. Rectangular finite numeric data; matching dimensions.
 - fold(xs,0,(a,x)=>a+x), chunks(xs,3), partition(xs,x=>x>0) -> [yes,no], clamp(x,0,10). Lists/map methods append,get,etc. len,sum,min,max,abs,round,range,sorted,int,float,str,bool.
+- gcd(a,b), lcm(a,b), factorial(n), isprime(n), primes(n) (strictly below n), base(x,b) (signed lowercase radix 2..36, no prefix), reverse(list_or_str), scan(xs,initial,(a,x)=>a+x) (successive accumulators excluding initial). Integer utilities reject bool/float; factorial/primes bounds nonnegative.
 - JSON json.parse(s), json.stringify(x), json.read(path), json.write(path,x). CSV csv.parse(s), csv.stringify(rows), csv.read(path), csv.write(path,rows); cells strings; optional column order/separator. read_text(path), write_text(path,s). Regex s~pattern, rx.scan(s,p), rx.replace(s,p,literal).
 - try: indented body; catch e: indented body (e is error text); finally: optional body. raise "error". assert condition[,message]; throws expr; test name: indented asserts. test blocks run only with test command.
 - python evo.py check file.evo; lint file.evo [--hints|--json]; run file.evo; test file.evo; compile file.evo -o standalone.py. fix file.evo previews narrow module-name typo corrections, --apply writes after review. Lint is partial, not proof.
