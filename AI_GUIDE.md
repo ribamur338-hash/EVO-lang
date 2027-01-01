@@ -1,8 +1,157 @@
-# EVO 0.12 — coding-agent language guide
+# EVO 0.23 — coding-agent language guide
 
 ## Contract
 
 Write only the implemented syntax listed below. Use the smallest clear, correct program. Prefer native EVO aggregations when they accurately express the intended work. Run the program and test expected outputs. Proposed instructions are not accepted as language features until implemented and tested.
+
+## Public development benchmark (0.18)
+
+Run `python -m evo_bench.runner manifest` to inspect the frozen development
+corpus and `python -m evo_bench.runner prompt positive_sum evo --guide` to see
+a problem statement without reference tests or solutions. The public cases
+and references are separate files. The development set is authored alongside
+EVO; it is not an independent/held-out evaluation. See evo_bench/README.md.
+
+String substring counts are not the implicit-item `.count(predicate)`.
+For a nonempty literal needle, use `text.split(needle).len-1` for the
+nonoverlapping count, including zero matches.
+
+## Null coalescing and streaming checkpoints (0.17)
+
+    default(x,y)=x??y
+    print default(null,7)
+    print default(0,7)
+
+`x??y` evaluates x once and returns it unless it is exactly null. Only then
+does it evaluate y. False, zero and empty values are returned unchanged.
+Exceptions propagate (use !? explicitly for error recovery). Right-associative;
+precedence below or, above !?, above ternary. Parenthesize for mixed cases.
+Available in the data profile and standalone compiler.
+
+    python evo.py stream file.evo --profile data
+    python evo.py syntax-fix file.evo --max-edits 3
+
+Use `evo_stream.Stream(data=True).feed(chunk)` to check LF-committed lines as
+text arrives, and `finish()` once to validate remaining text and policy. A
+checkpoint is complete (syntax valid at that boundary), pending (open
+suite/try handler), or invalid (stop, revise and restart). Pending does not
+certify earlier code or future validity. Partial physical lines are buffered;
+data policy runs at finalization only. No execution or dependencies. The
+implementation recompiles the prefix at each checkpoint, not a general
+incremental parser or token mask. 64 KiB and 256 lines maximum; LF/CRLF separators only.
+
+Syntax repair defaults to one insertion; opt into 2 or 3 with --max-edits.
+Only a unique minimum set of colon insertions that validates the entire file
+is accepted; ambiguity, budget exhaustion (512 checks), other syntax faults
+or selected-policy violations cause refusal. Review before --apply.
+
+## Finite constrained menu and syntax repair (0.16)
+
+Create a JSON request such as:
+
+    {"prefix":"solve(xs)=","suffixes":["xs.sum","sum(xs)","xs.len","xs.sum("],"reference":"solve(xs)=xs.sum"}
+
+    python evo.py constrain request.json --profile data
+    python evo.py constrain request.json --profile data --emitted
+
+Requires optional tiktoken. The compiler checks prefix+suffix, without running
+the code or loading dependencies. Optional reference requires equal generated
+AST, source lines, imports, exports and tests; without it valid suffixes may
+represent different behavior. The optional profile rejects data-policy
+violations. C101 reference mismatch, C102 duplicate suffix.
+The report includes accepted (sorted by emitted suffix token count, then whole
+source token count), rejected and nodes. Node zero is the root; a node is
+[terminal candidate index or null, {token ID: child node index}]. A client
+can use evo_constrain.mask(report, emitted_ids) to get allowed IDs and a
+terminal index. Stop only when terminal is not null (index 0 is valid).
+An invalid path has no permitted IDs and no terminal. Use the exact named
+tokenizer and decode suffix bytes separately from the fixed prefix; suffix
+token count may differ from whole-source token count due to BPE boundaries.
+An empty suffix is allowed only if the prefix itself passes validation.
+No live model or unrestricted grammar-constrained decoder is implemented:
+only the finite supplied suffix menu is constrained. Test before using any
+candidate; policy and syntax are not a security or correctness proof.
+
+    python evo.py syntax-fix file.evo --profile data
+    python evo.py syntax-fix file.evo --apply
+
+Preview one unique missing colon on a recognized block header with an
+existing indented body. The complete candidate must pass validation. Refuses
+multiple unresolved errors, already-valid input, ambiguous insertions, and
+policy violations when the profile is selected. Does not read dependencies
+or run source; --apply explicitly writes only the entry file. Test after review.
+
+## Compact functions and token optimizer (0.15)
+
+    add(a,b=2)=a+b
+    print add(3)
+
+The short declaration is equivalent to `fn add(a,b=2)=>a+b` for untyped
+expression functions. Defaults, lexical scope, recursion and module exports
+follow named-function semantics. Use `fn` for block bodies and type contracts.
+A call-shaped left hand side followed by = now declares a function; it is not
+a writable call target. Parameters must be names with optional defaults.
+
+    python evo.py optimize file.evo
+    python evo.py optimize file.evo --json
+    python evo.py optimize file.evo --apply
+
+Requires optional tiktoken. The optimizer searches existing syntax variants
+(spacing, parentheses, quotes, not/!, increment, simple collection/range
+aliases, compact functions), preserving the generated Python AST, original
+source-line mapping, exports/imports and native tests. It accepts a candidate
+only if neither o200k_base nor cl100k_base increases and at least one falls.
+Preview is default; --apply changes only the entry file. It never executes
+source or loads dependencies. Source cap 128 KiB; --max-checks defaults to 512
+(range 1..4096). Local search, not a global minimum, model-token measurement,
+or equivalence proof for arbitrary source/host introspection. Review and test.
+
+## Candidate gate and process limits (0.14)
+
+    python evo.py validate - --profile data
+    python evo.py limit file.evo --json
+    python evo.py limit file.evo --test --wall 3 --cpu 2 --memory 128 --output 65536
+
+The gate accepts a file or stdin (-), returns compact JSON with ok and errors
+(each [line, code, message]), and uses the actual compiler rather than the
+approximate EBNF. Without --profile data it checks syntax only, and never
+loads local dependencies. S101 syntax, S102 excessive parser nesting;
+P-series data-policy diagnostics. Use --plain for low-token text feedback. This is post-generation validation, not
+token-level constrained decoding. A successful gate does not imply correctness.
+
+The Linux-only limit command applies the data profile in a fresh process with
+wall-clock seconds, CPU seconds, address-space MiB and per-stream output bytes.
+Defaults 3/2/128/65536; source cap 256 KiB. Reaching the output cap is failure.
+Memory allocation errors caught by EVO source need not stop it immediately;
+the address-space limit still applies. No OS filesystem/network sandbox,
+no security guarantee. Unsupported systems fail closed. Trusted code only.
+
+## Compact reference and restricted data profile (0.13)
+
+Use `python evo.py guide` for the short agent reference, and `python evo.py spec`
+for JSON lexer/precedence/type/policy facts. grammar.ebnf describes the
+hand-written source parser; contextual constraints and compiler validation
+remain authoritative. It does not generate a parser or certify constrained decoding.
+
+    python evo.py audit file.evo
+    python evo.py run file.evo --profile data
+    python evo.py test file.evo --profile data
+
+The audit is nonexecuting and inspects the emitted AST (including function
+bodies, except code removed by compiler literal folding). The profile blocks
+all imports, unexpected AST forms, unapproved attributes, and names outside
+the explicit builtins/utilities or syntactic bindings. Runtime executes only
+the body, with a reduced builtins namespace and in-memory json/csv/rx proxies.
+It does not load source dependencies. A name bound in another scope may pass
+the lexical audit yet raise at runtime; it cannot fall back to a removed host
+builtin. See spec for the precise allowlists. No filesystem/network capability
+is exposed through the documented data-profile APIs. Diagnostics: P101 import,
+P102 unavailable name, P103 unavailable attribute, P104 unsupported AST form.
+Ordinary run and compile remain unchanged and unrestricted.
+
+**Not a sandbox or security guarantee.** There is no operating-system
+isolation, time/memory limit, or proof against all Python/runtime attacks.
+Run trusted code only; use external isolation for untrusted agents.
 
 ## Lexical conventions
 
@@ -31,7 +180,7 @@ print x>0?1:0
 
 - Numeric operators: + - * / // % **; comparison: == != < <= > >=; membership: in; logical: and or not. Use parentheses for clarity. Exponentiation is right-associative. `!` is accepted with the same precedence as logical negation, but `not` is the canonical spelling. For compound statements, `x++` and `x--` return no value.
 - `a..b` is a half-open ascending range, meaning range(a,b).
-- Ternary `condition?yes:no` evaluates only the selected branch.
+- Ternary `condition?yes:no` evaluates only the selected branch. Null fallback `x??y` evaluates y only if x is null.
 - Indexing uses zero-based Python indices; negative indices and simple slices work.
 - Maps: strings/numbers and other Python-hashable keys. Lists and maps are mutable.
 - Indexed targets support `=`, `+=`, `-=`, `*=`, `/=`, `++`, `--` on lists and maps (including nested subscripts), rooted at a variable name. For example, `m["a"][0]++`. Negative list indices work; map assignment may create a key, but augmented assignment requires an existing entry. Slice and field assignment are not supported. Use `xs.append(x)` for appending.
@@ -134,7 +283,7 @@ test conversion:
     throws int("bad")
 ```
 
-- `expression!?fallback` evaluates the left expression once; if it raises an ordinary exception, evaluate and return the fallback once. A successful null, false or zero is not an error. Fallback errors propagate; the operator catches exceptions, not null values. Precedence is below logical or and above ternary ?:, right-associative. Use it deliberately; a broad fallback can hide bugs.
+- `expression!?fallback` evaluates the left expression once; if it raises an ordinary exception, evaluate and return the fallback once. A successful null, false or zero is not an error. Fallback errors propagate; the operator catches exceptions, not null values. Precedence is below logical or and ??, above ternary ?:, right-associative. Use it deliberately; a broad fallback can hide bugs.
 - `try:` requires a single optional `catch:` or `catch name:`, followed by an optional `finally:`; at least one handler is required. All ordinary Python exceptions are caught, not process-control exceptions such as KeyboardInterrupt/SystemExit. Named catch binds the text of the exception to a normal variable. `finally` executes even if an exception or return leaves the try body. No typed catches or try-else yet.
 - `assert condition` or `assert condition,message` checks truthiness. A false condition raises an EVO assertion error with original source line; optional message is evaluated only on failure. Assertions remain enabled even with Python optimization.
 - `throws expression` succeeds when evaluation raises an ordinary exception; raises an assertion error if it returns normally. It does not check the exception type.
@@ -156,7 +305,7 @@ fn apply(f,x)=>f(x)
 print apply(x=>x+1,4)
 ```
 
-Function declarations support positional parameter names, trailing defaults and a single expression after `=>`, or an indented statement suite with return. Defaults are evaluated once, left to right, at definition time; mutable defaults are shared between invocations. Prefer immutable defaults, or use null and allocate a new list/map in the body. Required parameters cannot follow optional ones. No keyword arguments or forward declarations. Optional named-function types are described below.
+Function declarations (including the compact untyped expression form) support positional parameter names, trailing defaults and a single expression after `=>`, or an indented statement suite with return. Defaults are evaluated once, left to right, at definition time; mutable defaults are shared between invocations. Prefer immutable defaults, or use null and allocate a new list/map in the body. Required parameters cannot follow optional ones. No keyword arguments or forward declarations. Optional named-function types are described below.
 
 Anonymous expression functions use `x=>expression` for one parameter, `(x,y)=>expression` for multiple and `()=>expression` for none. Their parameters have no defaults. Functions are first-class values: store them, pass them, return them, or call them. Arrow bodies extend through the expression until a delimiter; parenthesize functions when calling immediately (e.g. `(x=>x+1)(4)`) or using as operands or conditional branches. Closures have Python-style lexical scope and late binding of captured names. There are no explicit global/nonlocal declarations. Avoid shadowing standard library names or creating closures over implicit `it` when you intend to capture each separate item; use named parameters instead.
 
@@ -322,6 +471,17 @@ CSV delimiter defaults to comma. Header names must be nonempty and unique; each 
 | `clamp(x,0,10)` | Constrain a numeric value to inclusive bounds |
 
 Fold and partition require callable arguments, consume an ordinary iterable in order, and invoke the callback exactly once per visited item. Fold returns the initial value unchanged on empty input; partition returns [[],[]]. Callback exceptions propagate. Chunks accepts ordinary iterables and a strictly positive integer size (not bool); creates new shallow lists, includes the final short group, and returns [] on empty input. Clamp requires finite integers/floats, not booleans, with lower bound <= upper bound; it returns an input or bound without rounding. These utilities do not themselves mutate inputs. Use only these canonical names.
+
+### Algorithm utilities (0.19)
+
+- `gcd(a,b)`, `lcm(a,b)`: nonnegative greatest common divisor / least common multiple; gcd(0,0)=0; lcm with zero=0. Signed integers accepted.
+- `factorial(n)`: nonnegative integer factorial; factorial(0)=1.
+- `isprime(n)`: integer primality; false for n<2. `primes(n)`: ascending primes strictly below nonnegative integer n.
+- `base(x,b)`: signed integer to lowercase string in radix 2..36; no prefix; zero is "0".
+- `reverse(x)`: reversed shallow list copy or string (Unicode code points, not grapheme clusters).
+- `scan(xs,initial,(a,x)=>a+x)`: list of successive left-fold accumulators, excluding initial; callback once per item in order, [] for empty input. Results hold accumulator references, not deep copies.
+
+Integer utilities reject booleans and floats. Utilities do not mutate inputs themselves; callbacks may. Large inputs can exhaust resources. No sandbox.
 
 ### Existing standard utilities
 

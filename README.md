@@ -1,6 +1,6 @@
 # EVO — experimental AI-first programming language
 
-**Milestone 0.12 (module-aware diagnostics and assisted repair).**
+**Milestone 0.23 (compact feedback and focused retry context).**
 
 EVO is designed to minimize end-to-end software development time for language models, not merely source length. The language changes in response to token counts, executable correctness, generation reliability and runtime measurements.
 
@@ -23,6 +23,80 @@ Extract this archive, then open a terminal in its root:
 The last command needs `tiktoken` (install using `python -m pip install tiktoken`). It creates `evo_full_program_results.json`. Without it, `python benchmark.py` measures characters, output equality and local runtime instead.
 
 **Trust boundary:** EVO executes transpiled Python in the current process or as a standalone Python file. It is not a secure sandbox. Run only trusted source code. Generated programs have ordinary user-level filesystem privileges.
+
+## Changes in 0.23
+
+- Optional brief validation diagnostics and lossless packet v1; compatible existing plain/JSON and exit codes. On 15 authored validator fixtures, o200k_base JSON 432, plain 258, brief 193, packet 198 tokens.
+- Frozen retry context styles legacy/compact/focused. Initial prompts unchanged, focused uses pre-frozen adaptive EVO guide for retries only. Ten known-broken EVO starters: 14591 -> 9911 full retry-prompt tokens (-32.1%). Matched repair comparator and no untrusted execution.
+- See `evo_bench/FEEDBACK.md` for tests, measurements and caveats. No model performance or provider billing claims; default remains legacy.
+
+## Changes in 0.22
+
+- New compact source-generation reference and deterministic category-adaptive guide, both opt-in; quick remains default. Same task/case/reference hashes and no syntax changes.
+- Actual o200k_base prompt-text counts across 100 tasks: quick 141258, compact 95358, adaptive 74283 (-47.4% vs quick). Python without a teaching guide is 7252; source length alone is not total AI cost.
+- Frozen guide styles in trial plans, separate matched same-model guide comparison, tests of prompt/plan identity and selected executable examples. No actual model accuracy or provider token measurements yet. See `evo_bench/CONTEXT.md`.
+
+## Changes in 0.21
+
+- Loopback-only Ollama adapter with installed-model digest checking and native usage capture; no downloads or cloud endpoint. Requires a reviewed, offline local server.
+- Resumable paired model campaigns for Ollama or OpenAI, with bounded attempts, explicit one-call approval, immutable receipts, externally graded candidates and verdict-only repair context. Task/case/source/image identity checks guard grade mismatches.
+- Matched cross-model report comparison with pending trials and missing usage preserved. See `evo_bench/CAMPAIGNS.md`. No local model, real API call or container execution occurred in development; tests use synthetic fixtures. Public corpus and language semantics unchanged.
+
+## Changes in 0.20
+
+- Experimental rootless Podman evaluator, immutable locally built image ID, per-case process/output caps, no local fallback. Requires a reviewed, dedicated Linux evaluator with cgroup v2, seccomp and no host secrets. No container runtime was available in development: actual isolation has not been validated. See `evo_bench/isolation/README.md`.
+- OpenAI Responses first-attempt adapter, offline request preview, explicitly authorized single live request, receipt, strict candidate extraction, external-grade identity checks and ledger import. No real API call occurred; no credentials were present. See `evo_bench/MODEL_PILOT.md`.
+- No language syntax, runtime algorithms or public corpus changes. The 0.19 source-token benchmark remains the baseline. This is infrastructure work, not new measured model savings.
+
+## Changes in 0.19
+
+- Eight general-purpose utilities without new grammar: `gcd`, `lcm`, `factorial`, `isprime`, `primes`, `base`, `reverse`, `scan`. Available in the data profile and standalone compilation; see AI_GUIDE.md.
+- Nine EVO reference solutions shortened against the unchanged 100-task/300-case public corpus. Both languages passed 300/300 cases. EVO source tokens: 1599/1587 vs Python 2071/2068 (o200k_base/cl100k_base), 22.8%/23.3% lower. Algorithms: 439/434 vs Python 485/485. Run `python -m evo_bench.compare` to reproduce against archived 0.18 reference hashes.
+- New offline `python -m evo_bench.trials` plan/prompt/summarize commands freeze prompts and paired schedules, validate imported attempt records, and count first/final success, retries and caller-supplied usage/cost. Missing data stays unknown. No model calls, no AI-generated candidate execution, no security sandbox or independent results.
+
+## Changes in 0.18
+
+- New `evo_bench/` public development corpus, 100 distinct authored task prompts and 300 explicit JSON cases (25 data, 20 algorithms, 15 math, 15 text/JSON, 15 two-file projects, 10 repairs). Each task has EVO and Python references, separated from generation prompts and hashed in a deterministic manifest.
+- `python -m evo_bench.runner verify --tokens --out evo_bench_results.json` verifies trusted authored references in fresh processes. `verify-starters` checks that the 20 known-broken repair starters are detected. `prompt` returns the task and selected starter only; `schedule` creates a seeded trial order. No model calls or external sandbox. `run` requires explicit --trusted-local; never use that local runner for untrusted AI output.
+- Initial authored references pass 300/300 cases in each language; 20/20 broken starters detected. Source-token totals 1821/1812 EVO, 2071/2068 Python (o200k_base/cl100k_base). Algorithms alone are longer in EVO on these sources; see category results in EVO-Bench README.
+- All public fixtures and references are available for inspection; they are not independent or hidden. An external held-out collection and actual model trials remain pending. See `evo_bench/PROTOCOL.md`. This milestone changes no runtime syntax.
+
+## Changes in 0.17
+
+- New JavaScript-inspired `x??fallback`: evaluates x once, returns it unless exactly null; evaluates fallback only if null. Preserves false, zero, empty strings/collections, and propagates errors. Right-associative, below or and above !? (which still handles exceptions, not null). Works with data profile and standalone compilation.
+- `python evo.py stream file.evo --profile data` reports compiler checkpoints at LF/CRLF-terminated line boundaries, then final validation. Python API `evo_stream.Stream.feed(chunk)` returns events; `finish()` checks the remaining tail and optional policy. `pending` recognizes an open suite or missing try handler; it is not acceptance. Early syntax failure ends the stream. 64 KiB / 256-line cap. Recompiles committed prefixes; no execution, dependency reads, unrestricted grammar masking or incremental AST reuse.
+- `syntax-fix file.evo --max-edits 2|3` opt-in searches for a unique minimum set of missing colon insertions (at most 512 candidate checks); refuses ambiguous, budget-exhausted or invalid proposals. Default still one edit, preview only unless --apply.
+- `benchmark_stream.py`: three equivalent null-default function snippets on a shared JSON domain, 27/27 tokens EVO 0.17, 45/45 previous EVO syntax, 58/58 Python and 29/29 JavaScript. All four passed 17 cases each locally (Node needed for JS). Previous syntax uses current compatible runtime; repeated lookup only for plain maps in the test. Eight streaming cases and six multi-repair cases verified. No provider-token or model correctness claim.
+
+## Changes in 0.16
+
+- `python evo.py constrain request.json --profile data` accepts a JSON request with a fixed source prefix, 1–128 candidate suffix strings and optional reference source. Validates complete candidates with the real compiler, optional data policy and optional exact AST/source-metadata match. Emits a trie of real tokenizer IDs and sorted accepted candidates, with diagnostic codes for rejected choices. `--encoding o200k_base|cl100k_base`; `--emitted ID ...` returns the next permitted IDs and terminal candidate index. This is finite-menu constrained decoding infrastructure, not an unrestricted grammar mask or a live model integration.
+- `python evo.py syntax-fix file.evo` previews a unique missing block-colon insertion only when an indented suite already exists and the complete revised candidate passes the parser. Optional `--profile data`, `--json`, `--apply`. Invalid or ambiguous candidates are left unchanged; no execution or dependency reads.
+- `benchmark_constrain.py` enumerates all finite valid trie paths, verifies exact suffix round trips and expected outputs on trusted fixtures. For each of both tokenizers: 10 of 23 continuations accepted, 13 rejected, 34 trie nodes. Six colon repairs verified; six cases deliberately not edited.
+- No unrestricted grammar-constrained generation or model-provider token savings are claimed.
+
+## Changes in 0.15
+
+- Compact untyped expression functions: `add(a,b)=a+b` is equivalent to `fn add(a,b)=>a+b`; optional defaults, named scope and exports are preserved. The old syntax remains valid. Typed and block declarations use `fn`. Previously invalid call-shaped assignment is now declaration syntax.
+- `python evo.py optimize file.evo` (optional tiktoken) previews a bounded local search. Candidate edits preserve the generated Python AST, source-line mapping, import/export metadata and native tests; neither tokenizer count may increase, at least one must decrease. `--json` returns the proposed source and measured counts; `--apply` explicitly writes the entry file after checking it is unchanged. No source execution or dependency loading. Not a global minimum or equivalence proof for source-introspecting programs.
+- `benchmark_optimize.py`: 14 existing examples and 8 deliberately verbose examples retained identical generated AST and output. Canonical code went from 779/777 to 775/774 tokens; verbose code 149/149 to 103/103 (o200k_base/cl100k_base). These corpora are small and hand-selected.
+- `benchmark_crosslang.py`: five small-integer function snippets, EVO 45/44, Python 64/64, JavaScript 76/76, Julia 47/46, Rust 104/101. EVO/Python/JavaScript each pass 20 cases locally (Node needed for JS); Julia/Rust lexical reference only. Shared input domain, differing type guarantees, no invocation harness or model trials. No full-language ranking.
+- Actual token-level constrained decoding and external model trials remain pending; optimization uses the real parser after generation.
+
+## Changes in 0.14
+
+- `python evo.py validate file.evo` or `validate - --profile data` accepts a candidate and emits compact machine-readable compiler/policy diagnostics (or low-token text with `--plain`). No execution or dependency reads. This is a parser-backed post-generation gate, not token-level grammar-constrained decoding.
+- `python evo.py limit file.evo --json` runs the data profile in a fresh Linux process, with configurable wall-clock, CPU, address space and per-stream output limits. Optional `--test`. Defaults 3 seconds, 2 CPU seconds, 128 MiB and 64 KiB respectively, and 256 KiB source cap. Non-Linux fails closed. **Not a secure sandbox:** no filesystem/network isolation; trusted code only.
+- `python benchmark_limits.py` measures compact JSON, pretty JSON and plain feedback tokens on identical diagnostics and verifies resource limits and example output. These are local measurements, not model usage.
+- Offline evaluator supports `--profile data --bounded` on Linux. Independent AI trials and token-constrained generation remain future work.
+
+## Changes in 0.13
+
+- Added `grammar.ebnf` and `python evo.py spec` with machine-readable lexer, operator precedence, type and policy facts. EBNF documents the hand-written parser with contextual constraints; it is not a generated parser or an exhaustive proof of grammar equivalence.
+- Added compact `AI_QUICK.md` (`python evo.py guide`) for agent context; use the full guide for detailed semantics.
+- New `python evo.py audit file.evo` (optional `--json`) and `run/test file.evo --profile data`. The opt-in data profile rejects imports, file/host names, unapproved attributes and unknown generated AST constructs before execution. It runs the emitted body with a reduced builtins/helper namespace, including in-memory JSON/CSV/regex. **Not a security sandbox**; no resource limits or isolation. Run only trusted source.
+- `python benchmark_context.py` measures guide/grammar token lengths; 12 trusted examples match between normal/data execution, 2 file-access examples and 12 adversarial policy cases are rejected. This is a regression suite, not a security certification or model-generation benchmark.
+- Added a competitive evaluation protocol and optional guide/profile metadata to the offline evaluator. External compiler and independent model trials remain pending.
 
 ## Changes in 0.12
 
@@ -117,7 +191,7 @@ The last command needs `tiktoken` (install using `python -m pip install tiktoken
 | 0.1 Grammar and execution | Dedicated lexer, Pratt expression compiler, indentation-based statements, diagnostics, run/check/lint CLI and optional function contracts | Full formal grammar, comprehensive static type checker, independent AST interpreter |
 | 0.2 Standard library | Lists/maps, aggregation, text/JSON files, standard numeric functions, math | Networking, GUI, databases, concurrency, package system |
 | 0.3 Transpiler and optimization | Standalone Python output, half-open ranges, guarded fused aggregation, literal-boolean folding | Native compiler, broader optimizer passes, standalone source maps, performance guarantees |
-| 0.4 Comparisons | Fourteen complete executable programs, paired Python references, sixty-four test methods, optional token counts | Blind model evaluations, larger programs, hidden tests, other runtimes |
+| 0.4 Comparisons | Fourteen complete executable programs, paired Python references, sixty-nine test methods, optional token counts | Blind model evaluations, larger programs, hidden tests, other runtimes |
 
 ## First program
 
@@ -140,6 +214,8 @@ Output:
 - `evo.py`: compiler front end and command line.
 - `evo_runtime.py`: runtime helpers, function contracts and UTF-8/JSON I/O.
 - `evo_lint.py`: optional nonexecuting, module-aware static analysis.
+- `evo_policy.py`: restrictive data-profile audit and namespace.
+- `grammar.ebnf`, `evo_spec.py`, `AI_QUICK.md`: grammar, manifest and compact agent context.
 - `evo_repair.py`: review-first candidate typo repairs.
 - `AI_GUIDE.md`: English language specification intended for coding agents.
 - `EXPERIMENTS.md`: candidate-instruction design and validation protocol.
@@ -156,6 +232,7 @@ Output:
 - `benchmark_modules.py`, `benchmark_functions.py`, `benchmark_types.py`: modules, higher-order utilities and runtime contracts/static diagnostics.
 - `benchmark_agents.py`: same-tokenizer snippets for AI-oriented languages (external references lexical only).
 - `benchmark_repairs.py`: verified and deliberately refused repair scenarios.
+- `benchmark_context.py`: guide token counts and data-profile regression.
 - `native_tests/`: example native EVO tests.
 - `AGENTS.md`: lightweight instructions for coding agents.
 - `LICENSE`: MIT license.

@@ -1,0 +1,682 @@
+[
+  {
+    "category": "data",
+    "id": "positive_sum",
+    "mode": "function",
+    "prompt": "Sum strictly positive integers in x, a list."
+  },
+  {
+    "category": "data",
+    "id": "negative_count",
+    "mode": "function",
+    "prompt": "Count strictly negative integers in a list."
+  },
+  {
+    "category": "data",
+    "id": "mean",
+    "mode": "function",
+    "prompt": "Return arithmetic mean as a number; x is a nonempty integer list."
+  },
+  {
+    "category": "data",
+    "id": "size",
+    "mode": "function",
+    "prompt": "Return the number of items in a list."
+  },
+  {
+    "category": "data",
+    "id": "extrema",
+    "mode": "function",
+    "prompt": "Return [minimum,maximum] of a nonempty integer list."
+  },
+  {
+    "category": "data",
+    "id": "spread",
+    "mode": "function",
+    "prompt": "Return maximum minus minimum of a nonempty integer list."
+  },
+  {
+    "category": "data",
+    "id": "squared_sum",
+    "mode": "function",
+    "prompt": "Return sum of squares of integers in x."
+  },
+  {
+    "category": "data",
+    "id": "sort_up",
+    "mode": "function",
+    "prompt": "Sort integers ascending, retaining duplicates."
+  },
+  {
+    "category": "data",
+    "id": "sort_down",
+    "mode": "function",
+    "prompt": "Sort integers descending, retaining duplicates."
+  },
+  {
+    "category": "data",
+    "id": "unique_order",
+    "mode": "function",
+    "prompt": "Remove duplicate strings, retaining first occurrence."
+  },
+  {
+    "category": "data",
+    "id": "frequency",
+    "mode": "function",
+    "prompt": "Return a map of string to frequency."
+  },
+  {
+    "category": "data",
+    "id": "group_length",
+    "mode": "function",
+    "prompt": "Group strings by decimal string of their length; preserve member order."
+  },
+  {
+    "category": "data",
+    "id": "evens",
+    "mode": "function",
+    "prompt": "Keep only even integers, preserving order."
+  },
+  {
+    "category": "data",
+    "id": "triple",
+    "mode": "function",
+    "prompt": "Multiply each integer by three."
+  },
+  {
+    "category": "data",
+    "id": "weighted_pairs",
+    "mode": "function",
+    "prompt": "Given list of integer pairs [quantity,price], sum quantity times price."
+  },
+  {
+    "category": "data",
+    "id": "row_totals",
+    "mode": "function",
+    "prompt": "Return each row's sum; ragged integer rows and empty rows allowed."
+  },
+  {
+    "category": "data",
+    "id": "flatten_once",
+    "mode": "function",
+    "prompt": "Flatten one level of a list of integer lists."
+  },
+  {
+    "category": "data",
+    "id": "partition_sign",
+    "mode": "function",
+    "prompt": "Return [nonnegative integers,negative integers], in input order."
+  },
+  {
+    "category": "data",
+    "id": "zip_short",
+    "mode": "function",
+    "prompt": "Given [listA,listB], pair elements until the shorter list ends, returning lists of pairs."
+  },
+  {
+    "category": "data",
+    "id": "union_order",
+    "mode": "function",
+    "prompt": "Given two integer lists, return order-preserving union, first occurrences only."
+  },
+  {
+    "category": "data",
+    "id": "intersection_order",
+    "mode": "function",
+    "prompt": "Given two integer lists, return unique common items in first-list order."
+  },
+  {
+    "category": "data",
+    "id": "difference_order",
+    "mode": "function",
+    "prompt": "Given two integer lists, return unique first-list items absent from second."
+  },
+  {
+    "category": "data",
+    "id": "symmetric_order",
+    "mode": "function",
+    "prompt": "Given two integer lists, return unique left-only then right-only items in input order."
+  },
+  {
+    "category": "data",
+    "id": "chunk_groups",
+    "mode": "function",
+    "prompt": "Given [list,positive size], chunk into consecutive lists, including a short final chunk."
+  },
+  {
+    "category": "data",
+    "id": "first_above",
+    "mode": "function",
+    "prompt": "Given [integer list,threshold], return first element strictly above threshold, or null."
+  },
+  {
+    "category": "algorithms",
+    "id": "factorial",
+    "mode": "function",
+    "prompt": "Return factorial of integer x in 0..10."
+  },
+  {
+    "category": "algorithms",
+    "id": "fibonacci_n",
+    "mode": "function",
+    "prompt": "Return Fibonacci number F(x), F(0)=0, F(1)=1, x in 0..20."
+  },
+  {
+    "category": "algorithms",
+    "id": "gcd",
+    "mode": "function",
+    "prompt": "Given [nonnegative integers a,b], return greatest common divisor; gcd(0,0)=0."
+  },
+  {
+    "category": "algorithms",
+    "id": "lcm",
+    "mode": "function",
+    "prompt": "Given two positive integers, return least common multiple."
+  },
+  {
+    "category": "algorithms",
+    "id": "prime",
+    "mode": "function",
+    "prompt": "Return true if integer x is prime, false otherwise."
+  },
+  {
+    "category": "algorithms",
+    "id": "prime_count",
+    "mode": "function",
+    "prompt": "Count primes strictly below nonnegative integer x."
+  },
+  {
+    "category": "algorithms",
+    "id": "palindrome",
+    "mode": "function",
+    "prompt": "Return whether a string reads identically forward and backward; case sensitive."
+  },
+  {
+    "category": "algorithms",
+    "id": "binary_digits",
+    "mode": "function",
+    "prompt": "Return base-2 digits of a nonnegative integer as a string, without prefix."
+  },
+  {
+    "category": "algorithms",
+    "id": "digit_sum",
+    "mode": "function",
+    "prompt": "Return decimal digit sum of a nonnegative integer."
+  },
+  {
+    "category": "algorithms",
+    "id": "digit_product",
+    "mode": "function",
+    "prompt": "Return decimal digit product of a nonnegative integer."
+  },
+  {
+    "category": "algorithms",
+    "id": "rotate_left",
+    "mode": "function",
+    "prompt": "Given [list,k] with k>=0, rotate left by k modulo length; empty returns empty."
+  },
+  {
+    "category": "algorithms",
+    "id": "prefix_sums",
+    "mode": "function",
+    "prompt": "Return inclusive prefix sums of integer list."
+  },
+  {
+    "category": "algorithms",
+    "id": "max_subarray",
+    "mode": "function",
+    "prompt": "Return maximum sum of a nonempty contiguous subarray; x is nonempty."
+  },
+  {
+    "category": "algorithms",
+    "id": "second_largest",
+    "mode": "function",
+    "prompt": "Return second-largest distinct integer, or null if fewer than two distinct values."
+  },
+  {
+    "category": "algorithms",
+    "id": "first_index",
+    "mode": "function",
+    "prompt": "Given [list,target], return first zero-based index of target or -1."
+  },
+  {
+    "category": "algorithms",
+    "id": "longest_run",
+    "mode": "function",
+    "prompt": "Return length of longest strictly increasing contiguous run; empty gives 0."
+  },
+  {
+    "category": "algorithms",
+    "id": "fizzbuzz",
+    "mode": "function",
+    "prompt": "Return strings for 1 through x: FizzBuzz for multiples of 15, Fizz for 3, Buzz for 5, otherwise decimal number."
+  },
+  {
+    "category": "algorithms",
+    "id": "balanced_parens",
+    "mode": "function",
+    "prompt": "Return whether a string containing only parentheses is balanced."
+  },
+  {
+    "category": "algorithms",
+    "id": "adjacent_dedup",
+    "mode": "function",
+    "prompt": "Remove adjacent duplicate integers, retaining nonadjacent repetitions."
+  },
+  {
+    "category": "algorithms",
+    "id": "merge_sorted",
+    "mode": "function",
+    "prompt": "Given two ascending integer lists, return their sorted merge retaining duplicates."
+  },
+  {
+    "category": "math",
+    "id": "clamp_bounds",
+    "mode": "function",
+    "prompt": "Given [value,lower,upper] with lower<=upper, clamp to bounds."
+  },
+  {
+    "category": "math",
+    "id": "dot",
+    "mode": "function",
+    "prompt": "Given two equal-length integer vectors, return dot product."
+  },
+  {
+    "category": "math",
+    "id": "transpose",
+    "mode": "function",
+    "prompt": "Transpose a nonempty rectangular integer matrix with nonempty rows."
+  },
+  {
+    "category": "math",
+    "id": "elementwise",
+    "mode": "function",
+    "prompt": "Given two equal-length integer vectors, multiply elementwise."
+  },
+  {
+    "category": "math",
+    "id": "matrix_product",
+    "mode": "function",
+    "prompt": "Given two compatible nonempty rectangular integer matrices, return matrix product."
+  },
+  {
+    "category": "math",
+    "id": "arithmetic_series",
+    "mode": "function",
+    "prompt": "Given [first,step,n>=0], sum n terms of arithmetic progression."
+  },
+  {
+    "category": "math",
+    "id": "distance_squared",
+    "mode": "function",
+    "prompt": "Given two 2D integer points, return squared Euclidean distance."
+  },
+  {
+    "category": "math",
+    "id": "discount_floor",
+    "mode": "function",
+    "prompt": "Given [nonnegative cents,percent 0..100], return floor of price after discount."
+  },
+  {
+    "category": "math",
+    "id": "median",
+    "mode": "function",
+    "prompt": "Return median of nonempty integer list as floating-point number, including odd lengths."
+  },
+  {
+    "category": "math",
+    "id": "parity",
+    "mode": "function",
+    "prompt": "Return 0 for even integer, 1 for odd integer."
+  },
+  {
+    "category": "math",
+    "id": "polynomial",
+    "mode": "function",
+    "prompt": "Given [a,b,c,t], evaluate a*t*t+b*t+c."
+  },
+  {
+    "category": "math",
+    "id": "rect_overlap",
+    "mode": "function",
+    "prompt": "Given two rectangles [left,bottom,right,top], return overlap area; ordered integer endpoints."
+  },
+  {
+    "category": "math",
+    "id": "leap_year",
+    "mode": "function",
+    "prompt": "Return Gregorian leap-year status for positive integer year."
+  },
+  {
+    "category": "math",
+    "id": "ceil_div",
+    "mode": "function",
+    "prompt": "Given [nonnegative numerator,positive denominator], return integer ceiling of division."
+  },
+  {
+    "category": "math",
+    "id": "mod_power",
+    "mode": "function",
+    "prompt": "Given [integer base,nonnegative small exponent,positive modulus], return modular power."
+  },
+  {
+    "category": "text_json",
+    "id": "lowercase",
+    "mode": "function",
+    "prompt": "Convert a string to lowercase."
+  },
+  {
+    "category": "text_json",
+    "id": "uppercase",
+    "mode": "function",
+    "prompt": "Convert a string to uppercase."
+  },
+  {
+    "category": "text_json",
+    "id": "substring_count",
+    "mode": "function",
+    "prompt": "Given [text,nonempty needle], count nonoverlapping exact occurrences."
+  },
+  {
+    "category": "text_json",
+    "id": "words",
+    "mode": "function",
+    "prompt": "Split text on whitespace, dropping empty parts."
+  },
+  {
+    "category": "text_json",
+    "id": "trim",
+    "mode": "function",
+    "prompt": "Remove leading and trailing whitespace."
+  },
+  {
+    "category": "text_json",
+    "id": "replace_literal",
+    "mode": "function",
+    "prompt": "Given [text,nonempty old,new], replace all literal occurrences."
+  },
+  {
+    "category": "text_json",
+    "id": "join_separator",
+    "mode": "function",
+    "prompt": "Given [separator,list of strings], join the strings."
+  },
+  {
+    "category": "text_json",
+    "id": "csv_rows",
+    "mode": "function",
+    "prompt": "Parse comma CSV with unique header and well-formed rows into list of string-valued maps; empty input gives []."
+  },
+  {
+    "category": "text_json",
+    "id": "json_parse",
+    "mode": "function",
+    "prompt": "Parse a valid JSON string and return the resulting value."
+  },
+  {
+    "category": "text_json",
+    "id": "json_default",
+    "mode": "function",
+    "prompt": "Given a map, return key 'name' or 'unknown' if key missing; preserve explicit null."
+  },
+  {
+    "category": "text_json",
+    "id": "vowel_count",
+    "mode": "function",
+    "prompt": "Count ASCII vowels a,e,i,o,u in text, case-insensitive."
+  },
+  {
+    "category": "text_json",
+    "id": "reverse_text",
+    "mode": "function",
+    "prompt": "Reverse a string by Unicode code points."
+  },
+  {
+    "category": "text_json",
+    "id": "sorted_keys",
+    "mode": "function",
+    "prompt": "Return sorted string keys of a map."
+  },
+  {
+    "category": "text_json",
+    "id": "digit_runs",
+    "mode": "function",
+    "prompt": "Return all maximal runs of ASCII digits in text."
+  },
+  {
+    "category": "text_json",
+    "id": "normalize_spaces",
+    "mode": "function",
+    "prompt": "Collapse whitespace runs to one ASCII space; remove outer whitespace."
+  },
+  {
+    "category": "modules",
+    "id": "module_invoice",
+    "mode": "project",
+    "prompt": "For each [quantity,unit cents] item, return line price, as a list. Implement helper.work(x) in helper and call it from main.solve(x)."
+  },
+  {
+    "category": "modules",
+    "id": "module_temperature",
+    "mode": "project",
+    "prompt": "Convert each integer Celsius temperature to Fahrenheit as a float. Implement helper.work(x) in helper and call it from main.solve(x)."
+  },
+  {
+    "category": "modules",
+    "id": "module_inventory",
+    "mode": "project",
+    "prompt": "For each [stock,reorder threshold], return whether stock is below threshold. Implement helper.work(x) in helper and call it from main.solve(x)."
+  },
+  {
+    "category": "modules",
+    "id": "module_duration",
+    "mode": "project",
+    "prompt": "Convert each nonnegative minute count to [whole hours,remaining minutes]. Implement helper.work(x) in helper and call it from main.solve(x)."
+  },
+  {
+    "category": "modules",
+    "id": "module_tax",
+    "mode": "project",
+    "prompt": "For each nonnegative cents amount return cents including 21% tax rounded down. Implement helper.work(x) in helper and call it from main.solve(x)."
+  },
+  {
+    "category": "modules",
+    "id": "module_shipping",
+    "mode": "project",
+    "prompt": "For each order amount in cents, return 0 shipping if >=5000, otherwise 499. Implement helper.work(x) in helper and call it from main.solve(x)."
+  },
+  {
+    "category": "modules",
+    "id": "module_net",
+    "mode": "project",
+    "prompt": "For each [gross,fee] cents pair, return gross minus fee. Implement helper.work(x) in helper and call it from main.solve(x)."
+  },
+  {
+    "category": "modules",
+    "id": "module_grade",
+    "mode": "project",
+    "prompt": "For each integer score return 'pass' if >=60, else 'fail'. Implement helper.work(x) in helper and call it from main.solve(x)."
+  },
+  {
+    "category": "modules",
+    "id": "module_padding",
+    "mode": "project",
+    "prompt": "For each nonnegative integer smaller than 100, return two-digit decimal string. Implement helper.work(x) in helper and call it from main.solve(x)."
+  },
+  {
+    "category": "modules",
+    "id": "module_trim_label",
+    "mode": "project",
+    "prompt": "For each text label, strip whitespace and lowercase. Implement helper.work(x) in helper and call it from main.solve(x)."
+  },
+  {
+    "category": "modules",
+    "id": "module_stock_value",
+    "mode": "project",
+    "prompt": "For each map with 'qty' and 'price', return their integer product. Implement helper.work(x) in helper and call it from main.solve(x)."
+  },
+  {
+    "category": "modules",
+    "id": "module_fullname",
+    "mode": "project",
+    "prompt": "For each [first,last] string pair, return first and last separated by one space. Implement helper.work(x) in helper and call it from main.solve(x)."
+  },
+  {
+    "category": "modules",
+    "id": "module_point",
+    "mode": "project",
+    "prompt": "For each [x,y] integer point return Manhattan distance from origin. Implement helper.work(x) in helper and call it from main.solve(x)."
+  },
+  {
+    "category": "modules",
+    "id": "module_balance",
+    "mode": "project",
+    "prompt": "For each [income,cost] return map with 'net' and boolean 'profit' (strictly positive). Implement helper.work(x) in helper and call it from main.solve(x)."
+  },
+  {
+    "category": "modules",
+    "id": "module_level",
+    "mode": "project",
+    "prompt": "For each integer score return 'high' if >=80, 'mid' if >=50, otherwise 'low'. Implement helper.work(x) in helper and call it from main.solve(x)."
+  },
+  {
+    "category": "repair",
+    "id": "repair_off_by_one",
+    "mode": "repair",
+    "prompt": "Fix starter: return sum of integers 1 through x inclusive, x>=0.",
+    "starter": {
+      "evo": {
+        "main.evo": "solve(x)=list(1..x).sum"
+      },
+      "python": {
+        "main.py": "def solve(x):return sum(range(1,x))"
+      }
+    }
+  },
+  {
+    "category": "repair",
+    "id": "repair_null",
+    "mode": "repair",
+    "prompt": "Fix starter: return x unless null, then 7; preserve false/zero/empty.",
+    "starter": {
+      "evo": {
+        "main.evo": "solve(x)=x or 7"
+      },
+      "python": {
+        "main.py": "def solve(x):return x or 7"
+      }
+    }
+  },
+  {
+    "category": "repair",
+    "id": "repair_boundary",
+    "mode": "repair",
+    "prompt": "Fix starter: return true if x is at least 18.",
+    "starter": {
+      "evo": {
+        "main.evo": "solve(x)=x>18"
+      },
+      "python": {
+        "main.py": "def solve(x):return x>18"
+      }
+    }
+  },
+  {
+    "category": "repair",
+    "id": "repair_empty",
+    "mode": "repair",
+    "prompt": "Fix starter: return maximum integer or null for empty list.",
+    "starter": {
+      "evo": {
+        "main.evo": "solve(x)=max(x)"
+      },
+      "python": {
+        "main.py": "def solve(x):return max(x)"
+      }
+    }
+  },
+  {
+    "category": "repair",
+    "id": "repair_divisor",
+    "mode": "repair",
+    "prompt": "Fix starter: integer quotient for [a,b] integer inputs with nonzero b.",
+    "starter": {
+      "evo": {
+        "main.evo": "solve(x)=x[0]/x[1]"
+      },
+      "python": {
+        "main.py": "def solve(x):return x[0]/x[1]"
+      }
+    }
+  },
+  {
+    "category": "repair",
+    "id": "repair_sign",
+    "mode": "repair",
+    "prompt": "Fix starter: return absolute difference between two integers.",
+    "starter": {
+      "evo": {
+        "main.evo": "solve(x)=x[0]-x[1]"
+      },
+      "python": {
+        "main.py": "def solve(x):return x[0]-x[1]"
+      }
+    }
+  },
+  {
+    "category": "repair",
+    "id": "repair_order",
+    "mode": "repair",
+    "prompt": "Fix starter: sort strings ascending without removing duplicates.",
+    "starter": {
+      "evo": {
+        "main.evo": "solve(x)=x.unique.asc"
+      },
+      "python": {
+        "main.py": "def solve(x):return sorted(set(x))"
+      }
+    }
+  },
+  {
+    "category": "repair",
+    "id": "repair_logic",
+    "mode": "repair",
+    "prompt": "Fix starter: boolean true only if x is between 1 and 10 inclusive.",
+    "starter": {
+      "evo": {
+        "main.evo": "solve(x)=x>=1 or x<=10"
+      },
+      "python": {
+        "main.py": "def solve(x):return x>=1 or x<=10"
+      }
+    }
+  },
+  {
+    "category": "repair",
+    "id": "repair_index",
+    "mode": "repair",
+    "prompt": "Fix starter: return final item of a nonempty list.",
+    "starter": {
+      "evo": {
+        "main.evo": "solve(x)=x[0]"
+      },
+      "python": {
+        "main.py": "def solve(x):return x[0]"
+      }
+    }
+  },
+  {
+    "category": "repair",
+    "id": "repair_missing_key",
+    "mode": "repair",
+    "prompt": "Fix starter: return value at key 'n' in map, default 0 when key absent.",
+    "starter": {
+      "evo": {
+        "main.evo": "solve(x)=x[\"n\"]"
+      },
+      "python": {
+        "main.py": "def solve(x):return x['n']"
+      }
+    }
+  }
+]

@@ -1,4 +1,4 @@
-"""EVO 0.12 experimental: lexer, parser, Python transpiler and run/check CLI."""
+"""EVO 0.23 experimental: lexer, parser, Python transpiler and run/check CLI."""
 import argparse
 import ast
 import keyword
@@ -10,13 +10,19 @@ from pathlib import Path
 
 class EvoSyntax(Exception): pass
 
+class EvoIncomplete(EvoSyntax):
+    """A committed line ended at a parser-recognized open block."""
+    def __init__(self,line,message,kind,indent):
+        super().__init__(f"Line {line}: {message}")
+        self.line,self.kind,self.indent=line,kind,indent
+
 # Range is deliberately a separate token: 0..10 is not a float.
-TOKEN = re.compile(r'''\s+|\#.*|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\d+(?:\.(?!\.)\d+)?(?:[eE][+-]?\d+)?|[A-Za-z_][A-Za-z_0-9]*|=>|\.\*|\.\.|\+\+|--|\+=|-=|\*=|/=|==|!=|!\?|<=|>=|\*\*|//|[()\[\]{}.,:;?+*/%<>=!&|~^@\\-]''')
+TOKEN = re.compile(r'''\s+|\#.*|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\d+(?:\.(?!\.)\d+)?(?:[eE][+-]?\d+)?|[A-Za-z_][A-Za-z_0-9]*|=>|\.\*|\.\.|\+\+|--|\+=|-=|\*=|/=|==|!=|!\?|\?\?|<=|>=|\*\*|//|[()\[\]{}.,:;?+*/%<>=!&|~^@\\-]''')
 NAME = re.compile(r"[A-Za-z_][A-Za-z_0-9]*\Z")
 RESERVED = set("fn print null true false and or not if else elif for in while break continue return raise import it const try catch finally assert throws test".split())
 SET_OPS={"|":"union","&":"intersection","^":"symmetric","\\":"difference"}
 COMPARISONS = {"in","==","!=","<",">","<=",">=","~"}
-OPS = {"!?":7,"or":10,"and":20,"in":30,"~":30,"==":30,"!=":30,"<":30,">":30,"<=":30,">=":30,"|":31,"^":32,"&":33,"\\":33,"..":35,"+":40,"-":40,"*":50,"@":50,".*":50,"/":50,"//":50,"%":50,"**":60}
+OPS = {"!?":7,"??":8,"or":10,"and":20,"in":30,"~":30,"==":30,"!=":30,"<":30,">":30,"<=":30,">=":30,"|":31,"^":32,"&":33,"\\":33,"..":35,"+":40,"-":40,"*":50,"@":50,".*":50,"/":50,"//":50,"%":50,"**":60}
 
 def lex(text, lineno):
     pos=0; tokens=[]
@@ -157,8 +163,9 @@ class Expr:
                 if compared:self.err("chained comparisons are not supported; use and")
                 compared=True
             self.take()
-            rhs=self.expr(p if tok in ("**","!?") else p+1,stop)
+            rhs=self.expr(p if tok in ("**","!?","??") else p+1,stop)
             if tok=="!?":lhs=f"_evo_recover(lambda: {lhs}, lambda: {rhs})"
+            elif tok=="??":lhs=f"_evo_coalesce({lhs}, lambda: {rhs})"
             elif tok in SET_OPS:lhs=f"_evo_setop({lhs}, {rhs}, {SET_OPS[tok]!r})"
             elif tok=="~":lhs=f"_evo_regex_test({lhs}, {rhs})"
             elif tok=="@":lhs=f"_evo_matmul({lhs}, {rhs})"
@@ -258,7 +265,8 @@ class Compiler:
         self.out.append("    "*depth+line)
         self.source_lines.append(self.current_line)
     def suite(self,depth,indent):
-        if self.i>=len(self.lines) or self.lines[self.i][0]<=indent:raise EvoSyntax(f"Line {self.current_line}: expected an indented block")
+        if self.i>=len(self.lines):raise EvoIncomplete(self.current_line,"expected an indented block","suite",indent)
+        if self.lines[self.i][0]<=indent:raise EvoSyntax(f"Line {self.current_line}: expected an indented block")
         self.block(depth,self.lines[self.i][0])
     def block(self,depth,indent):
         while self.i<len(self.lines):
@@ -315,7 +323,9 @@ class Compiler:
                     _,line,clause=self.lines[self.i];self.i+=1;self.current_line=line
                     if clause!=["finally",":"]:self.bad(line,"use finally:")
                     self.emit(depth,"finally:");self.suite(depth+1,indent);handlers+=1
-                if not handlers:self.bad(n,"try requires catch or finally")
+                if not handlers:
+                    if self.i>=len(self.lines):raise EvoIncomplete(n,"try requires catch or finally","handler",indent)
+                    self.bad(n,"try requires catch or finally")
                 if self.i<len(self.lines) and self.lines[self.i][0]==indent and self.lines[self.i][2][0]=="else":
                     self.bad(self.lines[self.i][1],"try does not support else")
             elif head in ("catch","finally"):
@@ -358,6 +368,17 @@ class Compiler:
                     self.emit(depth,f"{alias} = _evo_import({name!r})")
             elif head=="const":raise EvoSyntax(f"Line {n}: const is not implemented yet")
             else:
+                # Julia-inspired compact declaration. A call followed by "="
+                # was not a valid assignment in earlier EVO versions.
+                if len(t)>=4 and NAME.fullmatch(head) and t[1]=="(":
+                    j=closing_paren(t,1,n)
+                    if j+1<len(t) and t[j+1]=="=":
+                        name=identifier(head,n)
+                        params=parameters(t[2:j],n,defaults=True)
+                        if depth==0 and not name.startswith("_"):self.exports.add(name)
+                        self.emit(depth,f"def {name}({', '.join(params)}):")
+                        self.emit(depth+1,"return "+expression(t[j+2:],n))
+                        continue
                 assignment=assignment_statement(t,n)
                 if assignment:
                     statement,name=assignment
@@ -368,7 +389,7 @@ class Compiler:
     def compile(self):
         if self.lines and self.lines[0][0]!=0:raise EvoSyntax(f"Line {self.lines[0][1]}: program must start without indentation")
         self.block(0,0)
-        header="from evo_runtime import *\nfrom evo_runtime import _evo_iter, _evo_print, _evo_raise, _evo_group, _evo_any, _evo_all, _evo_stats, _evo_freq, _evo_order, _evo_unique, _evo_find, _evo_setop, _evo_zip, _evo_flat, _evo_matmul, _evo_mul, _evo_transpose, _evo_shape, _evo_regex_test, _evo_Exception, _evo_exception_text, _evo_assert_fail, _evo_throws, _evo_recover, _evo_module_loader, _evo_typed\n"
+        header="from evo_runtime import *\nfrom evo_runtime import _evo_iter, _evo_print, _evo_raise, _evo_group, _evo_any, _evo_all, _evo_stats, _evo_freq, _evo_order, _evo_unique, _evo_find, _evo_setop, _evo_zip, _evo_flat, _evo_matmul, _evo_mul, _evo_transpose, _evo_shape, _evo_regex_test, _evo_Exception, _evo_exception_text, _evo_assert_fail, _evo_throws, _evo_recover, _evo_coalesce, _evo_module_loader, _evo_typed\n"
         source=header+"\n".join(self.out)+"\n"
         try:compile(source,"<generated EVO>","exec")
         except SyntaxError as e:
@@ -446,10 +467,29 @@ def _source_location(exc,compiler,filename):
 def _source_line(exc,compiler,filename):
     return _source_location(exc,compiler,filename)[1]
 
-def _execute(src,filename):
+def audit_source(src,filename="<EVO>"):
+    from evo_policy import audit
+    compiler=Compiler(src)
+    code=compiler.compile()
+    return audit(code,compiler.source_lines,filename)
+
+def _execute(src,filename,profile=None):
     filename=str(filename)
-    compiler,code=_prepare(src,filename)
-    namespace={"__name__":"__main__"}
+    if profile=="data":
+        from evo_policy import audit,namespace as data_namespace,PolicyError
+        compiler=Compiler(src)
+        code=compiler.compile()
+        issues=audit(code,compiler.source_lines,filename)
+        if issues:
+            issue=issues[0]
+            raise PolicyError(f"Line {issue['line']} {issue['code']}: {issue['message']}")
+        # Keep the original line offsets while omitting both host imports.
+        code="\n\n"+code.split("\n",2)[2]
+        namespace=data_namespace()
+    elif profile is None:
+        compiler,code=_prepare(src,filename)
+        namespace={"__name__":"__main__"}
+    else:raise ValueError(f"Unknown profile: {profile}")
     try:
         exec(compile(code,filename,"exec"),namespace)
     except Exception as exc:
@@ -459,12 +499,12 @@ def _execute(src,filename):
         raise
     return compiler,namespace
 
-def run(src,filename="<EVO>"):
+def run(src,filename="<EVO>",profile=None):
     # EVO executes generated Python. This is NOT a security sandbox.
-    _execute(src,filename)
+    _execute(src,filename,profile)
 
-def run_tests(src,filename="<EVO>"):
-    compiler,namespace=_execute(src,filename)
+def run_tests(src,filename="<EVO>",profile=None):
+    compiler,namespace=_execute(src,filename,profile)
     if not compiler.tests:
         print("No EVO tests found.")
         return 1
@@ -487,22 +527,105 @@ def run_tests(src,filename="<EVO>"):
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
     sub=parser.add_subparsers(dest="command",required=True)
-    for name in ("run","check","compile","test","lint","fix"):
+    for name in ("run","check","compile","test","lint","fix","audit"):
         p=sub.add_parser(name);p.add_argument("file",type=Path)
         if name=="compile":p.add_argument("-o","--output",type=Path)
         if name=="lint":
             p.add_argument("--json",action="store_true")
             p.add_argument("--hints",action="store_true")
         if name=="fix":p.add_argument("--apply",action="store_true")
+        if name in ("run","test"):p.add_argument("--profile",choices=("data",))
+        if name=="audit":p.add_argument("--json",action="store_true")
+    p=sub.add_parser("stream",help="line-boundary compiler checkpoints; no execution")
+    p.add_argument("file",help="source path or - for stdin")
+    p.add_argument("--profile",choices=("data",))
+    p=sub.add_parser("constrain",help="finite compiler-validated suffix token mask (requires tiktoken)")
+    p.add_argument("request",type=Path)
+    p.add_argument("--encoding",choices=("o200k_base","cl100k_base"),default="o200k_base")
+    p.add_argument("--profile",choices=("data",))
+    p.add_argument("--emitted",type=int,nargs="*",help="return only next allowed token IDs and terminal")
+    p=sub.add_parser("syntax-fix",help="preview unique missing block-colon repairs")
+    p.add_argument("file",type=Path)
+    p.add_argument("--apply",action="store_true")
+    p.add_argument("--json",action="store_true")
+    p.add_argument("--profile",choices=("data",))
+    p.add_argument("--max-edits",type=int,default=1,choices=(1,2,3))
+    p=sub.add_parser("optimize",help="preview AST-equivalent token minimization (requires tiktoken)")
+    p.add_argument("file",type=Path)
+    p.add_argument("--apply",action="store_true")
+    p.add_argument("--json",action="store_true")
+    p.add_argument("--max-checks",type=int,default=512)
+    p=sub.add_parser("validate",help="nonexecuting parser/policy gate; compact JSON")
+    p.add_argument("file",help="source path or - for stdin")
+    p.add_argument("--profile",choices=("data",))
+    feedback=p.add_mutually_exclusive_group()
+    feedback.add_argument("--plain",action="store_true",help="minimal text feedback")
+    feedback.add_argument("--brief",action="store_true",help="short human-readable diagnostics")
+    feedback.add_argument("--packet",action="store_true",help="lossless feedback packet v1")
+    p=sub.add_parser("limit",help="Linux resource-limited data execution (trusted code only)")
+    p.add_argument("file",type=Path)
+    p.add_argument("--test",action="store_true")
+    p.add_argument("--wall",type=float,default=3.0)
+    p.add_argument("--cpu",type=int,default=2)
+    p.add_argument("--memory",type=int,default=128)
+    p.add_argument("--output",type=int,default=65536)
+    p.add_argument("--json",action="store_true")
+    sub.add_parser("spec",help="emit machine-readable grammar metadata")
+    g=sub.add_parser("guide",help="print agent guide");g.add_argument("--style",choices=("quick","compact","full"),default="quick")
     args=parser.parse_args()
     try:
+        if args.command=="spec":
+            from evo_spec import manifest
+            print(_cli_json.dumps(manifest(),separators=(",",":")))
+            return 0
+        if args.command=="guide":
+            print(Path(__file__).with_name({"quick":"AI_QUICK.md","compact":"AI_COMPACT.md","full":"AI_GUIDE.md"}[args.style]).read_text(encoding="utf-8"),end="")
+            return 0
+        if args.command=="stream":
+            from evo_stream import cli
+            return cli(args.file,args.profile=="data")
+        if args.command=="constrain":
+            from evo_constrain import cli
+            return cli(args.request,args.encoding,args.profile=="data",args.emitted)
+        if args.command=="syntax-fix":
+            from evo_syntaxfix import cli
+            return cli(args.file,args.apply,args.json,args.profile=="data",args.max_edits)
+        if args.command=="optimize":
+            from evo_optimize import cli
+            return cli(args.file,args.apply,args.json,args.max_checks)
+        if args.command=="validate":
+            from evo_validate import validate,format_plain
+            source=sys.stdin.read() if args.file=="-" else Path(args.file).read_text(encoding="utf-8-sig")
+            result=validate(source,data=args.profile=="data")
+            from evo_feedback import format_brief,format_packet
+            print(format_packet(result) if args.packet else format_brief(result) if args.brief else format_plain(result) if args.plain else _cli_json.dumps(result,ensure_ascii=False,separators=(",",":")))
+            return int(not result["ok"])
+        if args.command=="limit":
+            from evo_limits import execute,MAX_SOURCE
+            with args.file.open("rb") as f:raw=f.read(MAX_SOURCE+1)
+            if len(raw)>MAX_SOURCE:raise ValueError("Source exceeds 256 KiB")
+            result=execute(raw.decode("utf-8-sig"),mode="test" if args.test else "run",
+                           wall=args.wall,cpu=args.cpu,memory=args.memory,output=args.output)
+            if args.json:print(_cli_json.dumps(result,ensure_ascii=False,separators=(",",":")))
+            else:
+                print(result["stdout"],end="")
+                print(result["stderr"],end="",file=sys.stderr)
+                if result["status"]!="ok":print(f"EVO: {result['status']}",file=sys.stderr)
+            return int(result["status"]!="ok")
         src=args.file.read_text(encoding="utf-8-sig")
+        if args.command=="audit":
+            issues=audit_source(src,str(args.file))
+            if args.json:print(_cli_json.dumps(issues,separators=(",",":")))
+            elif issues:
+                for d in issues:print(f"{d['file']}:{d['line']} {d['code']}: {d['message']}")
+            else:print("Data profile audit passed (not a sandbox).")
+            return int(bool(issues))
         if args.command=="fix":
             from evo_repair import cli
             return cli(args.file,args.apply)
-        if args.command=="run":run(src,str(args.file))
+        if args.command=="run":run(src,str(args.file),args.profile)
         elif args.command=="check":transpile(src,str(args.file));print("Valid EVO syntax")
-        elif args.command=="test":return run_tests(src,str(args.file))
+        elif args.command=="test":return run_tests(src,str(args.file),args.profile)
         elif args.command=="lint":
             diagnostics=lint_source(src,str(args.file))
             if args.json:print(_cli_json.dumps(diagnostics,ensure_ascii=False,separators=(",",":")))

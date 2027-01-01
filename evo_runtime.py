@@ -65,6 +65,9 @@ def _evo_throws(action,line,description):
         return
     raise EvoAssertion(f"Line {line}: expected an error: {description}")
 
+def _evo_coalesce(value,fallback):
+    return fallback() if value is None else value
+
 def _evo_recover(action,fallback):
     try:return action()
     except _evo_Exception:return fallback()
@@ -187,6 +190,69 @@ def clamp(value,low,high):
             raise EvoError("clamp requires finite numbers, not booleans")
     if low>high:raise EvoError("clamp lower bound exceeds upper bound")
     return low if value<low else high if value>high else value
+
+# General-purpose arithmetic and sequence utilities.
+def _evo_int_args(name,*values):
+    if any(_evo_builtins.type(x) is not _evo_builtins.int for x in values):
+        raise EvoError(f"{name} requires integers, not booleans")
+
+def gcd(a,b):
+    _evo_int_args("gcd",a,b)
+    return math.gcd(a,b)
+
+def lcm(a,b):
+    _evo_int_args("lcm",a,b)
+    return math.lcm(a,b)
+
+def factorial(n):
+    _evo_int_args("factorial",n)
+    if n<0:raise EvoError("factorial requires a nonnegative integer")
+    return math.factorial(n)
+
+def isprime(n):
+    _evo_int_args("isprime",n)
+    if n<2:return False
+    if n%2==0:return n==2
+    for divisor in _evo_builtins.range(3,math.isqrt(n)+1,2):
+        if n%divisor==0:return False
+    return True
+
+def primes(n):
+    _evo_int_args("primes",n)
+    if n<0:raise EvoError("primes requires a nonnegative upper bound")
+    if n<3:return []
+    flags=_evo_builtins.bytearray(b"\x01")*n
+    flags[:2]=b"\x00\x00"
+    for p in _evo_builtins.range(2,math.isqrt(n-1)+1):
+        if flags[p]:
+            start=p*p
+            flags[start:n:p]=b"\x00"*(((n-1-start)//p)+1)
+    return [p for p in _evo_builtins.range(2,n) if flags[p]]
+
+def base(value,radix):
+    _evo_int_args("base",value,radix)
+    if not 2<=radix<=36:raise EvoError("base radix must be in [2,36]")
+    if value==0:return "0"
+    digits="0123456789abcdefghijklmnopqrstuvwxyz"
+    negative=value<0
+    n=_evo_builtins.abs(value)
+    out=[]
+    while n:
+        n,r=_evo_builtins.divmod(n,radix)
+        out.append(digits[r])
+    return ("-" if negative else "")+"".join(_evo_builtins.reversed(out))
+
+def reverse(value):
+    if _evo_builtins.type(value) not in (_evo_builtins.list,_evo_builtins.str):
+        raise EvoError("reverse requires a list or string")
+    return value[::-1]
+
+def scan(values,initial,fn):
+    if not _evo_builtins.callable(fn):raise EvoError("scan requires a callable")
+    acc=initial;result=[]
+    for value in values:
+        acc=fn(acc,value);result.append(acc)
+    return result
 
 def _evo_number(value):
     kind=_evo_builtins.type(value)

@@ -143,3 +143,52 @@ The included benchmark is a first controlled test of six small complete programs
   tests under provisioned, version-pinned external runtimes.
 - Feedback lengths are separate from actual provider generation and repair
   usage; no AI repair-cost claim from static repair tests.
+
+
+## Adopted in 0.13
+
+- Publish a contextual EBNF and machine-readable lexer/precedence facts;
+  the hand-written parser remains executable authority.
+- Tokenize both guides with the same encodings. The short guide is a
+  context-size optimization, not proven equivalent model teachability.
+- Opt-in data profile: generated AST allowlist and reduced namespace,
+  not OS isolation. Regression checks cover approved output equivalence
+  and selected denials. Resource limits and capability sandbox remain open.
+
+## Adopted in 0.14
+
+- Actual-parser candidate gate with compact JSON; no execution or dependency loading.
+- Linux-only bounded data worker; resource caps are not filesystem or network isolation.
+- Future: true constrained decoding, external isolation and controlled model comparisons.
+
+## Adopted in 0.15
+
+- Julia-inspired compact untyped expression functions, accepted after compiler fingerprint and runtime tests.
+- Bounded AST/source-map-preserving token optimization with dual-tokenizer dominance.
+- Controlled five-function cross-language snippet benchmark; Julia/Rust lexical only. Token-level constrained decoding and independent model trials remain future research.
+
+## Adopted in 0.16
+
+- Real-token finite-menu masks over compiler-validated continuations, with optional AST/source-metadata reference gate. General incremental grammar masking and model integration remain future research.
+- Preview-only unique missing-colon syntax repair; no guessed expressions or multiple unresolved errors.
+
+## Adopted in 0.17
+
+- JavaScript-style lazy null fallback ??, right-associative and distinct from exception recovery.
+- Real-compiler checkpoints at LF line boundaries; pending suite/handler is not acceptance. No incremental AST reuse or unrestricted grammar masking yet.
+- Opt-in bounded unique-minimum multi-colon repair.
+
+## Adopted in 0.18
+
+- EVO-Bench frozen public development corpus, separated generation prompts, explicit expected JSON, EVO/Python references and deterministic hash manifest. Independent held-out tasks, externally isolated execution and real model-provider trials remain future milestones.
+
+## 0.19 — algorithm utilities and trial records
+
+The fixed public corpus (same task/case hashes and Python reference source)
+now uses eight reusable utilities across nine EVO reference changes.
+o200k_base: 1821 -> 1599 EVO tokens; algorithm category 646 -> 439
+(Python 2071 total, 485 algorithms). cl100k_base: 1812 -> 1587 EVO
+(Python 2068). All 600 reference executions matched expected results.
+These are hand-authored sources, not observed model generation savings.
+Offline ledger validates externally supplied evidence and marks synthetic plans;
+actual model access, independent held-out evidence and isolation remain pending.

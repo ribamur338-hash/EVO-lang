@@ -1,0 +1,60 @@
+(* EVO 0.23: source grammar, EBNF + indentation/Pratt constraints.
+   This is a specification of the hand-written parser, not its generator.
+   NEWLINE/INDENT/DEDENT are conceptual scanner tokens; blank/comment lines ignored.
+   See AI_GUIDE.md and the JSON manifest from "python evo.py spec". *)
+
+program       = { statement } ;
+statement     = simple NEWLINE | function | short_fn | if_stmt | while_stmt | for_stmt
+              | try_stmt | test_stmt ;
+suite         = ":" NEWLINE INDENT statement { statement } DEDENT ;
+function      = "fn" [ type ] name "(" [ parameters ] ")" ( "=>" expr NEWLINE | suite ) ;
+short_fn      = name "(" [ short_parameters ] ")" "=" expr NEWLINE ;
+short_parameters = name [ "=" expr ] { "," name [ "=" expr ] } ;
+parameters    = parameter { "," parameter } ;
+parameter     = [ type ] name [ "=" expr ] ;
+type          = "int" | "float" | "num" | "str" | "bool" | "list" | "map" | "null" | "fn" | "any" ;
+if_stmt       = "if" expr suite { "elif" expr suite } [ "else" suite ] ;
+while_stmt    = "while" expr suite ;
+for_stmt      = "for" name "in" expr suite ;
+try_stmt      = "try" suite ( "catch" [ name ] suite [ "finally" suite ] | "finally" suite ) ;
+test_stmt     = "test" name suite ;
+simple        = assignment | "print" [ expr { "," expr } ] | "return" [ expr ]
+              | "raise" expr | "break" | "continue" | "assert" expr [ "," expr ]
+              | "throws" expr | "import" name [ "as" name ] | expr ;
+assignment    = target ( ( "=" | "+=" | "-=" | "*=" | "/=" ) expr | "++" | "--" ) ;
+target        = name { "[" expr "]" } ;
+
+(* Pratt expression rules: see manifest for binding powers. Arrow functions
+   are recognized only at minimum binding power 0. The false branch of ?: is
+   parsed at binding power 5; parenthesize an arrow in a branch. Comparisons
+   cannot chain at one parse level. Prefix negation binds at 25, signs at 55.
+   Binary operators associate left except **, !? and ??. *)
+expr          = arrow | infix ;
+arrow         = ( name | "(" [ name { "," name } ] ")" ) "=>" expr ;
+infix         = prefix { binary_op prefix } [ "?" expr ":" infix ] ;
+prefix        = ( "+" | "-" | "not" | "!" ) prefix | postfix ;
+postfix       = primary { "(" [ expr_list ] ")" | "[" subscript "]" | "." member } ;
+member        = name [ "(" [ expr_list | expr "if" expr ] ")" ] ;
+subscript     = expr | [ expr ] ":" [ expr ] ;
+primary       = name | "it" | literal | "(" expr ")" | "[" [ expr_list ] "]"
+              | "{" [ pair { "," pair } [ "," ] ] "}" ;
+expr_list     = expr { "," expr } [ "," ] ;
+pair          = expr ":" expr ;
+literal       = string | number | "true" | "false" | "null" ;
+binary_op     = "!?" | "??" | "or" | "and" | "in" | "~" | "==" | "!=" | "<" | ">" | "<=" | ">="
+              | "|" | "^" | "&" | "\" | ".." | "+" | "-" | "*" | "@" | ".*" | "/" | "//" | "%" | "**" ;
+
+(* Scanner constraints:
+   name = ASCII [A-Za-z_][A-Za-z_0-9]* excluding reserved/Python keywords,
+   "__" and "_evo_" prefixes. it is reserved outside implicit item expressions.
+   number = digits [ "." digits ] [ ("e"|"E") ["+"|"-"] digits ], with
+   Python literal validation; .. is a separate token.
+   string = matching single/double quotes, backslash escapes, Python literal validation.
+   One physical line per statement/expression; # comments; spaces for indentation.
+   Function defaults trailing only; unique params and test names.
+   Local import and test declarations are top-level; math import may be nested.
+   break/continue/return must be in valid Python-compatible statement contexts.
+   Member calls map/filter/count/group/any/all/stats/freq/asc/desc/unique/find/sum
+   have one implicit-item expression; only sum/stats/freq accept an if guard.
+   zip has one explicit argument. Bare special members use collection semantics.
+   The compiler is the executable authority; EBNF overapproximates contextual rules. *)
