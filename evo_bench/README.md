@@ -1,4 +1,4 @@
-# EVO-Bench — public development corpus v0.30
+# EVO-Bench — public development corpus v0.31
 
 100 task prompts, 300 explicitly authored input/expected-output cases,
 100 EVO references and 100 Python references. Categories:
@@ -87,6 +87,13 @@ EVO is shorter on 79, tied on 2 and longer on 19 (o200k_base).
 The reference implementations are not guaranteed token-optimal, and this
 corpus was designed by the EVO authors. These figures are descriptive of
 the supplied sources only, not a general language ranking or model savings.
+## 0.31 lean generation and retry context
+
+The original 100-task public corpus references/cases/prompts remain unchanged.
+Use `--guide-style lean` and independently `--repair-style lean-escalating`
+in trial plans. See LEAN_031.md for offline context measurements and
+matched-arm protocol. No independent or real-model accuracy/billing claim.
+
 ## 0.30 dynamic programming extension
 
 The fixed 100-task public corpus references/cases/prompts remain unchanged.

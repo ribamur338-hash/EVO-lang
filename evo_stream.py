@@ -1,6 +1,6 @@
 """Bounded line-commit checkpoints for streaming EVO source.
 
-Recompile the committed prefix, not a second grammar. An open suite/handler
+Recompile the committed prefix using retained lexical records, not a second grammar. An open suite/handler
 is pending, not valid; unfinished physical lines are not parsed. Finalize
 with the ordinary validator, including the optional data policy. This is
 not an incremental AST parser or an unrestricted token mask.
@@ -19,15 +19,20 @@ class Stream:
     def __init__(self,*,data=False):
         self.data=data
         self.committed=""
+        self._lexed=[]
         self.tail=""
         self.line=0
         self.closed=False
         self.failed=False
         self.bytes=0
 
-    def _checkpoint(self):
+    def _checkpoint(self,part):
         try:
-            evo.Compiler(self.committed).compile()
+            # Previously committed LF/CRLF lines cannot change. Retain their
+            # lexical records only; parser and generated-code checks rerun.
+            record=evo._lex_source_line(part.removesuffix("\r"),self.line)
+            if record:self._lexed.append(record)
+            evo.Compiler._from_lexed_lines(self._lexed).compile()
         except evo.EvoIncomplete as exc:
             return dict(line=self.line,status="pending",expected=exc.kind,header_line=exc.line,header_indent=exc.indent)
         except (evo.EvoSyntax,RecursionError):
@@ -54,7 +59,7 @@ class Stream:
         for part in parts:
             self.committed+=part+"\n"
             self.line+=1
-            event=self._checkpoint()
+            event=self._checkpoint(part)
             events.append(event)
             if self.failed:
                 # The remaining chunk is not accepted. The invalid event is

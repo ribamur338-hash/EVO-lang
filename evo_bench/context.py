@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 
 ROOT=Path(__file__).resolve().parents[1]
-STYLES=("quick","compact","adaptive","selective","full")
+STYLES=("quick","compact","adaptive","selective","lean","full")
 # Category-level selection; never inspect reference solutions, cases or answers.
 SECTIONS={
     "algorithms":("Core","Collections","Graphs","Dynamic programming","Numeric","Text"),
@@ -31,9 +31,10 @@ def guide(style,category=None,*,task=None):
     if style in ("quick","full"):
         return (ROOT/("AI_QUICK.md" if style=="quick" else "AI_GUIDE.md")).read_text(encoding="utf-8")
     if style=="compact":return (ROOT/"AI_COMPACT.md").read_text(encoding="utf-8")
-    if style=="selective":
-        if task is None:raise ValueError("Selective guide requires task text and mode")
-        from evo_bench.selective import render
+    if style in ("selective","lean"):
+        if task is None:raise ValueError("Task guide requires task text and mode")
+        if style=="lean":from evo_bench.lean import render
+        else:from evo_bench.selective import render
         return render(task.get("prompt"),category,task.get("mode"))
     intro,sections=compact_sections()
     selected=SECTIONS.get(category)

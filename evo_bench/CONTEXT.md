@@ -70,3 +70,7 @@ See [SELECTIVE.md](SELECTIVE.md) for the opt-in task-text cue selector, full
 prompt comparisons on dev-0.24, fallback rules and limitations.
 Legacy guide text is frozen; the older results above refer to 0.22, not
 current guide sizes. Use `--guide-style selective` in runner/trials.
+
+## 0.31 lean guide arm
+
+Use --guide-style lean; see LEAN_031.md. The new guide is opt-in. The original selective style remains available.

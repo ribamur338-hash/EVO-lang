@@ -1,6 +1,6 @@
 # EVO — experimental AI-first programming language
 
-**Milestone 0.30 (dynamic programming, memoization and exact combinatorics).**
+**Milestone 0.31 (lean context and compiler work reuse).**
 
 EVO is designed to minimize end-to-end software development time for language models, not merely source length. The language changes in response to token counts, executable correctness, generation reliability and runtime measurements.
 
@@ -21,6 +21,13 @@ Extract this archive, then open a terminal in its root:
 The last command needs `tiktoken` (install using `python -m pip install tiktoken`). It creates `evo_full_program_results.json`. Without it, `python benchmark.py` measures characters, output equality and local runtime instead.
 
 **Trust boundary:** EVO executes transpiled Python in the current process or as a standalone Python file. It is not a secure sandbox. Run only trusted source code. Generated programs have ordinary user-level filesystem privileges.
+
+## Changes in 0.31
+
+- Opt-in `lean` guide: compact feature cards selected by the same public cues as selective; repair gets all lean cards, other conservative fallbacks retain compact. No change to grammar, runtime APIs, default quick guide selection or public reference programs.
+- Opt-in `lean-escalating` retry style: frozen lean first ordinary retry; existing full compact fallback on subsequent failure, timeout or missing file map, exact repeated-starter deduplication and unchanged Python controls.
+- Streaming checkpoints reuse already-lexed LF/CRLF lines while rerunning the complete parser and generated-code validation. Ordinary no-local-import execution reuses the already checked Python code object; data profile and local imports retain their existing audit/compile paths.
+- Measured offline prompt/retry text and local compiler microbenchmarks, not model usage. See `evo_bench/LEAN_031.md` for results, limits and matched-arm validation protocol.
 
 ## Changes in 0.30
 

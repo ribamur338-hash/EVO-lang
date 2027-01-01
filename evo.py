@@ -1,4 +1,4 @@
-"""EVO 0.30 experimental: lexer, parser, Python transpiler and run/check CLI."""
+"""EVO 0.31 experimental: lexer, parser, Python transpiler and run/check CLI."""
 import argparse
 import ast
 import keyword
@@ -253,14 +253,26 @@ def assignment_statement(tokens,line):
             return statement, name if lhs==name else None
     return None
 
+def _lex_source_line(line,num):
+    """Lex one physical line with the normal indentation rules."""
+    prefix=line[:len(line)-len(line.lstrip())]
+    if "\t" in prefix:raise EvoSyntax(f"Line {num}: use spaces, not tabs")
+    ts=lex(line.lstrip(),num)
+    return (len(prefix),num,ts) if ts else None
+
 class Compiler:
     def __init__(self,src):
         self.lines=[];self.out=[];self.source_lines=[];self.tests=[];self.imports=[];self.exports=set();self.module_lines={};self.diagnostics=[];self.i=0;self.current_line=0
         for num,line in enumerate(src.splitlines(),1):
-            prefix=line[:len(line)-len(line.lstrip())]
-            if "\t" in prefix:raise EvoSyntax(f"Line {num}: use spaces, not tabs")
-            ts=lex(line.lstrip(),num)
-            if ts:self.lines.append((len(prefix),num,ts))
+            record=_lex_source_line(line,num)
+            if record:self.lines.append(record)
+    @classmethod
+    def _from_lexed_lines(cls,lines):
+        # Stream owns these private line records. The parser reads tokens;
+        # copying the outer list prevents it from changing the stream's list.
+        compiler=cls("")
+        compiler.lines=list(lines)
+        return compiler
     def emit(self,depth,line):
         self.out.append("    "*depth+line)
         self.source_lines.append(self.current_line)
@@ -386,21 +398,22 @@ class Compiler:
                     self.emit(depth,statement)
                 else:self.emit(depth,expression(t,n))
     def bad(self,n,s):raise EvoSyntax(f"Line {n}: {s}")
-    def compile(self):
+    def compile(self,*,execution_filename=None):
         if self.lines and self.lines[0][0]!=0:raise EvoSyntax(f"Line {self.lines[0][1]}: program must start without indentation")
         self.block(0,0)
         header="from evo_runtime import *\nfrom evo_runtime import _evo_iter, _evo_print, _evo_raise, _evo_group, _evo_any, _evo_all, _evo_stats, _evo_freq, _evo_order, _evo_unique, _evo_find, _evo_setop, _evo_zip, _evo_flat, _evo_matmul, _evo_mul, _evo_transpose, _evo_shape, _evo_regex_test, _evo_Exception, _evo_exception_text, _evo_assert_fail, _evo_throws, _evo_recover, _evo_coalesce, _evo_module_loader, _evo_typed\n"
         source=header+"\n".join(self.out)+"\n"
-        try:compile(source,"<generated EVO>","exec")
+        try:checked=compile(source,execution_filename if execution_filename is not None else "<generated EVO>","exec")
         except SyntaxError as e:
             index=(e.lineno or 0)-3 # two runtime import lines precede the body
             location=f"Line {self.source_lines[index]}" if 0<=index<len(self.source_lines) else "EVO source"
             raise EvoSyntax(f"{location}: {e.msg}") from e
+        self._execution_code=checked if execution_filename is not None and not self.imports else None
         return source
 
-def _prepare(src,filename=None,*,lint=False):
+def _prepare(src,filename=None,*,lint=False,for_execution=False):
     compiler=Compiler(src)
-    code=compiler.compile()
+    code=compiler.compile(execution_filename=filename if for_execution else None)
     if lint:
         from evo_lint import analyze,analyze_module
     if not compiler.imports:
@@ -487,11 +500,12 @@ def _execute(src,filename,profile=None):
         code="\n\n"+code.split("\n",2)[2]
         namespace=data_namespace()
     elif profile is None:
-        compiler,code=_prepare(src,filename)
+        compiler,code=_prepare(src,filename,for_execution=True)
         namespace={"__name__":"__main__"}
     else:raise ValueError(f"Unknown profile: {profile}")
     try:
-        exec(compile(code,filename,"exec"),namespace)
+        executable=compiler._execution_code if profile is None else None
+        exec(executable if executable is not None else compile(code,filename,"exec"),namespace)
     except Exception as exc:
         path,line=_source_location(exc,compiler,filename)
         if line is not None:exc._evo_source_line=line
@@ -571,7 +585,7 @@ def main():
     p.add_argument("--output",type=int,default=65536)
     p.add_argument("--json",action="store_true")
     sub.add_parser("spec",help="emit machine-readable grammar metadata")
-    g=sub.add_parser("guide",help="print agent guide");g.add_argument("--style",choices=("quick","compact","selective","full"),default="quick")
+    g=sub.add_parser("guide",help="print agent guide");g.add_argument("--style",choices=("quick","compact","selective","lean","full"),default="quick")
     g.add_argument("--task",help="public task text for selective guide")
     g.add_argument("--category",default="general",help="optional task category for selective guide")
     g.add_argument("--mode",choices=("function","project","repair"),default="function")
@@ -582,8 +596,9 @@ def main():
             print(_cli_json.dumps(manifest(),separators=(",",":")))
             return 0
         if args.command=="guide":
-            if args.style=="selective":
-                from evo_bench.selective import render
+            if args.style in ("selective","lean"):
+                if args.style=="lean":from evo_bench.lean import render
+                else:from evo_bench.selective import render
                 if args.task is None:raise ValueError("Selective guide requires --task")
                 print(render(args.task,args.category,args.mode),end="")
                 return 0

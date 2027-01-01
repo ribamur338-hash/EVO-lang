@@ -3,12 +3,13 @@ import hashlib
 import json
 from evo_bench.trials import canonical,digest
 
-STYLES=("legacy","compact","focused","escalating")
+STYLES=("legacy","compact","focused","escalating","lean-escalating")
 
-def freeze_escalating(task,language):
+def freeze_escalating(task,language,*,compact_cards=False):
     """Freeze both self-contained contexts and an optional public starter hash."""
     from evo_bench.runner import render_prompt
-    from evo_bench.selective import render
+    if compact_cards:from evo_bench.lean import render
+    else:from evo_bench.selective import render
     def entry(text):
         return {"text":text,"sha256":hashlib.sha256(text.encode("utf-8")).hexdigest()}
     base=render_prompt(task,language)
@@ -57,7 +58,7 @@ def repair_text(plan,trial,previous=None):
     if style=="focused":
         # Exact pre-frozen alternate prompt, not loaded from a mutable guide.
         text=plan["repair_prompts"][trial["prompt_key"]]["text"]
-    if style=="escalating":
+    if style in ("escalating","lean-escalating"):
         context=plan["retry_contexts"][trial["prompt_key"]]
         attempt=previous["record"].get("attempt")
         narrow=type(attempt) is int and attempt==1 and verdict=="fail" and candidate is not None
