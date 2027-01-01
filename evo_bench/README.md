@@ -1,4 +1,4 @@
-# EVO-Bench — public development corpus v0.28
+# EVO-Bench — public development corpus v0.29
 
 100 task prompts, 300 explicitly authored input/expected-output cases,
 100 EVO references and 100 Python references. Categories:
@@ -87,6 +87,14 @@ EVO is shorter on 79, tied on 2 and longer on 19 (o200k_base).
 The reference implementations are not guaranteed token-optimal, and this
 corpus was designed by the EVO authors. These figures are descriptive of
 the supplied sources only, not a general language ranking or model savings.
+## 0.29 graph extension
+
+The fixed 100-task public corpus references/cases/prompts are unchanged from 0.28.
+A separate six-task, 30-case graph extension is executable with
+`python benchmark_graphs.py --tokens --out evo_graph_results.json`.
+It compares full solve(x) source with Python and JavaScript on valid shared
+inputs. See ALGORITHMS_029.md. This is not a held-out evaluation or model usage.
+
 ## 0.28 reference results
 
 Same 100 tasks, 300 cases and Python sources. All 300 cases pass in both languages.

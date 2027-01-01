@@ -20,6 +20,9 @@ CARDS = {
     "search_order": (
         r"\b(search\w*|index\w*|rank\w*|largest|smallest|top|merge\w*|sort\w*|equal range)\b",
         "Search/order: indexof(xs,v) first index or -1 (list/string); ascending lists: bsearch(xs,v) first index or -1, bounds(xs,v) half-open equal range. top(xs,k,key=null,largest=true) stable partial sort; merge(a,b,...) stable ascending merge. Sorted inputs unchecked.\n"),
+    "graphs": (
+        r"\b(graphs?|vertices|vertex|adjacen\w*|breadth.first|depth.first|bfs|dfs|dijkstra|topolog\w*|shortest.path|minimum.hop|reachable)\b",
+        "Graphs: directed adjacency map g={vertex:[neighbors]}, int/string vertices; missing keys are sinks. bfs(g,s),dfs(g,s) visit order; hops(g,s) reachable distances by edge count; shortpath(g,s,t) minimum-hop path or null; toposort(g) order or cycle error. dijkstra(g,s) reachable minimum costs; weighted adjacency {vertex:[[neighbor,nonnegative_integer_weight],...]}.\n"),
     "statistics": (
         r"\b(statistic\w*|mean|average|frequency|frequencies|histogram\w*|occurrences?|median|quantile\w*|variance|distribution\w*|extrema)\b",
         "Statistics: xs.stats,.freq or .stats(it if predicate),.freq(it if predicate). Stats keys count,sum,min,max,mean; empty min/max/mean=null. Finite numeric inputs (not bool); freq hashable keys. median(xs) nonempty finite numeric list -> float.\n"),

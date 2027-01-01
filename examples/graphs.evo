@@ -1,0 +1,9 @@
+# Directed graph; missing adjacency keys are sinks.
+g={"start":["a","b"],"a":["end"],"b":["end"]}
+print bfs(g,"start")
+print shortpath(g,"start","end")
+print toposort(g)
+
+# Costs are exact nonnegative integers.
+w={"start":[["a",7],["b",2]],"b":[["a",1]],"a":[["end",3]]}
+print dijkstra(w,"start")

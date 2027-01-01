@@ -12,6 +12,8 @@ import builtins as _evo_builtins
 import inspect as _evo_inspect
 import functools as _evo_functools
 import heapq as _evo_heapq
+from collections import deque as _evo_deque
+from itertools import count as _evo_counter
 from bisect import bisect_left as _evo_bisect_left, bisect_right as _evo_bisect_right
 from itertools import chain as _evo_chain
 from operator import mul as _evo_operator_mul
@@ -171,6 +173,127 @@ def merge(*sequences):
     if _evo_builtins.len(sequences)==2:
         return _evo_builtins.sorted(_evo_chain.from_iterable(sequences))
     return _evo_builtins.list(_evo_heapq.merge(*sequences))
+
+def _evo_node(node):
+    if _evo_builtins.type(node) not in (_evo_builtins.int,_evo_builtins.str):
+        raise EvoError("graph vertices must be integers or strings, not booleans")
+
+def _evo_graph(g,weighted=False):
+    # Validate even unreachable edges; cache exact types for the hot loop.
+    kind=_evo_builtins.type
+    node_types=(_evo_builtins.int,_evo_builtins.str)
+    if kind(g) is not _evo_builtins.dict:
+        raise EvoError("graph requires an adjacency map")
+    for u,edges in g.items():
+        _evo_node(u)
+        if kind(edges) is not _evo_builtins.list:
+            raise EvoError("graph adjacency must be a list")
+        if weighted:
+            for edge in edges:
+                if kind(edge) is not _evo_builtins.list or _evo_builtins.len(edge)!=2:
+                    raise EvoError("weighted edges must be [vertex,weight]")
+                v,w=edge
+                if kind(v) not in node_types:
+                    raise EvoError("graph vertices must be integers or strings, not booleans")
+                if kind(w) is not _evo_builtins.int or w<0:
+                    raise EvoError("dijkstra requires nonnegative integer weights")
+        else:
+            for v in edges:
+                if kind(v) not in node_types:
+                    raise EvoError("graph vertices must be integers or strings, not booleans")
+
+def _evo_hops(g,s):
+    distance={s:0}
+    queue=_evo_deque([s])
+    while queue:
+        u=queue.popleft()
+        d=distance[u]+1
+        for v in g.get(u,()):
+            if v not in distance:
+                distance[v]=d
+                queue.append(v)
+    return distance
+
+def bfs(g,s):
+    """Breadth-first visit order, following adjacency order."""
+    _evo_graph(g);_evo_node(s)
+    # The output list doubles as the FIFO; no distance map is needed.
+    out=[s];seen={s}
+    for u in out:
+        for v in g.get(u,()):
+            if v not in seen:
+                seen.add(v);out.append(v)
+    return out
+
+def hops(g,s):
+    """Minimum edge count to each reachable vertex."""
+    _evo_graph(g);_evo_node(s)
+    return _evo_hops(g,s)
+
+def dfs(g,s):
+    """Depth-first preorder; explicit iterator stack, no recursion limit."""
+    _evo_graph(g);_evo_node(s)
+    seen={s};out=[s]
+    stack=[_evo_builtins.iter(g.get(s,()))]
+    while stack:
+        for v in stack[-1]:
+            if v not in seen:
+                seen.add(v);out.append(v)
+                stack.append(_evo_builtins.iter(g.get(v,())))
+                break
+        else:stack.pop()
+    return out
+
+def shortpath(g,s,t):
+    """One minimum-hop path, breaking ties by adjacency order; null if absent."""
+    _evo_graph(g);_evo_node(s);_evo_node(t)
+    parents={s:None}
+    queue=_evo_deque([s])
+    while queue and t not in parents:
+        u=queue.popleft()
+        for v in g.get(u,()):
+            if v not in parents:
+                parents[v]=u
+                if v==t:break
+                queue.append(v)
+    if t not in parents:return None
+    out=[t]
+    while out[-1]!=s:out.append(parents[out[-1]])
+    out.reverse()
+    return out
+
+def dijkstra(g,s):
+    """Exact minimum nonnegative integer path costs to reachable vertices."""
+    _evo_graph(g,True);_evo_node(s)
+    dist={s:0}
+    serial=_evo_counter()
+    heap=[(0,_evo_builtins.next(serial),s)]
+    while heap:
+        cost,_,u=_evo_heapq.heappop(heap)
+        if cost!=dist[u]:continue
+        for v,w in g.get(u,()):
+            candidate=cost+w
+            if v not in dist or candidate<dist[v]:
+                dist[v]=candidate
+                _evo_heapq.heappush(heap,(candidate,_evo_builtins.next(serial),v))
+    return dist
+
+def toposort(g):
+    """Stable Kahn topological order; reject directed cycles."""
+    _evo_graph(g)
+    indegree=_evo_builtins.dict.fromkeys(g,0)
+    for edges in g.values():
+        for v in edges:indegree[v]=indegree.get(v,0)+1
+    queue=_evo_deque(v for v,d in indegree.items() if d==0)
+    out=[]
+    while queue:
+        u=queue.popleft();out.append(u)
+        for v in g.get(u,()):
+            indegree[v]-=1
+            if indegree[v]==0:queue.append(v)
+    if _evo_builtins.len(out)!=_evo_builtins.len(indegree):
+        raise EvoError("toposort requires an acyclic directed graph")
+    return out
 
 def _evo_find(values):
     return _evo_builtins.next(_evo_builtins.iter(values),None)

@@ -1,6 +1,6 @@
 # EVO — experimental AI-first programming language
 
-**Milestone 0.28 (exact scaled matrix arithmetic and search/order algorithms).**
+**Milestone 0.29 (graph traversal and shortest paths).**
 
 EVO is designed to minimize end-to-end software development time for language models, not merely source length. The language changes in response to token counts, executable correctness, generation reliability and runtime measurements.
 
@@ -21,6 +21,12 @@ Extract this archive, then open a terminal in its root:
 The last command needs `tiktoken` (install using `python -m pip install tiktoken`). It creates `evo_full_program_results.json`. Without it, `python benchmark.py` measures characters, output equality and local runtime instead.
 
 **Trust boundary:** EVO executes transpiled Python in the current process or as a standalone Python file. It is not a secure sandbox. Run only trusted source code. Generated programs have ordinary user-level filesystem privileges.
+
+## Changes in 0.29
+
+- Six graph utilities: bfs, dfs, hops, shortpath, dijkstra, toposort. Directed adjacency maps, iterative traversals, exact nonnegative integer weighted costs, heap-based Dijkstra and deterministic topological ordering. No grammar or runtime dependency change. Full input validation and no mutation.
+- New separate public graph benchmark: six tasks, 30 valid cases each in EVO, Python and JavaScript. Source totals 48/48 vs Python 422/419 and JavaScript 440/440 tokens (o200k_base/cl100k_base). Standard-library/runtime internals excluded in all languages; valid shared domain, no independent model claim.
+- The frozen 100-task benchmark remains unchanged (1317/1311 vs Python 2071/2068); all 300 cases pass per language. The selective guide graph card is task-cue based; compact fallback also gains graph guidance, raising offline context. See `evo_bench/ALGORITHMS_029.md`.
 
 ## Changes in 0.28
 

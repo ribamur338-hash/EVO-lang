@@ -1,4 +1,4 @@
-# EVO 0.28 — coding-agent language guide
+# EVO 0.29 — coding-agent language guide
 
 ## Contract
 
@@ -544,3 +544,22 @@ You do not need to retrain a language model to attempt this process. A specifica
 indexof(xs,v) first index or -1 (list/string); bsearch(xs,v) first index or -1, bounds(xs,v) half-open equal range (ascending lists, unchecked). top(xs,k,key=null,largest=true) stable ordered partial selection; merge(a,b,...) stable sorted merge (ascending inputs).
 
 Supply top options positionally; key is a function or null, k is a nonnegative integer. k=0 consumes nothing; ties preserve input order. For bsearch/bounds, values must have consistent ascending comparison/equality. bounds returns identical insertion indices if absent. merge accepts zero or more ascending iterables and keeps duplicates. No sorted-input validation or mutation. Matrix @ uses exact scaled integer arithmetic with one final float rounding per dot; mixed inputs may require more temporary memory.
+
+### Graph algorithms (0.29)
+
+Graphs: directed adjacency map g={vertex:[neighbors]}, int/string vertices; missing keys are sinks. bfs(g,s),dfs(g,s) visit order; hops(g,s) reachable distances by edge count; shortpath(g,s,t) minimum-hop path or null; toposort(g) order or cycle error. dijkstra(g,s) reachable minimum costs; weighted adjacency {vertex:[[neighbor,nonnegative_integer_weight],...]}.
+
+All six validate the entire graph, even unreachable edges; vertices must be
+exact integers or strings (not bool), adjacency values lists. No mutation.
+Absent starting vertices are isolated; missing neighbor keys are sinks.
+Use both directions explicitly for undirected graphs. Duplicate edges and
+self-loops are permitted except that cycles make toposort fail.
+BFS/DFS follow neighbor list order; DFS is iterative preorder.
+hops includes s:0 and only reachable vertices. shortpath includes both
+endpoints, returns [s] when s=t, and chooses the first discovered shortest
+path on ties. dijkstra uses an exact integer heap, accepts zero weights,
+rejects negative, float and boolean weights, and does not return paths.
+toposort includes all keys and implicit sinks; initially ready keys follow
+map-key order then first-seen implicit nodes; newly ready vertices follow
+edge order. Empty graph gives []. Runtime depends on graph size and integer
+bit lengths. For JSON round trips prefer string vertex IDs.
