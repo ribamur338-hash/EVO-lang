@@ -28,7 +28,7 @@ def make_plan(manifest,tasks,*,provider,model,languages=("evo","python"),repeats
     if guide_style not in STYLES:raise ValueError("Unknown guide style")
     from evo_bench.repair_context import STYLES as REPAIR_STYLES
     if repair_style not in REPAIR_STYLES:raise ValueError("Unknown repair style")
-    prompts={};repair_prompts={}
+    prompts={};repair_prompts={};retry_contexts={}
     for id in task_ids:
         for language in languages:
             text=render_prompt(tasks[id],language,guide=guide_style if language=="evo" else False)
@@ -36,6 +36,9 @@ def make_plan(manifest,tasks,*,provider,model,languages=("evo","python"),repeats
             if repair_style=="focused":
                 alternate=render_prompt(tasks[id],language,guide="adaptive" if language=="evo" else False)
                 repair_prompts[id+"/"+language]={"text":alternate,"sha256":hashlib.sha256(alternate.encode("utf-8")).hexdigest()}
+            elif repair_style=="escalating":
+                from evo_bench.repair_context import freeze_escalating
+                retry_contexts[id+"/"+language]=freeze_escalating(tasks[id],language)
     trials=[]
     for i,row in enumerate(schedule(task_ids,languages,repeats,seed),1):
         key=row["task"]+"/"+row["language"]
@@ -44,6 +47,7 @@ def make_plan(manifest,tasks,*,provider,model,languages=("evo","python"),repeats
           "provider":provider,"model":model,"settings":settings or {},"seed":seed,"repeats":repeats,
           "max_attempts":max_attempts,"max_output_tokens":max_output_tokens,"guide_style":guide_style,"repair_style":repair_style,"prompts":prompts,"trials":trials}
     if repair_style=="focused":plan["repair_prompts"]=repair_prompts
+    if repair_style=="escalating":plan["retry_contexts"]=retry_contexts
     return {**plan,"plan_id":digest(plan)}
 
 def validate_plan(plan):
@@ -55,13 +59,34 @@ def validate_plan(plan):
     if type(plan.get("max_output_tokens")) is not int or not 1<=plan["max_output_tokens"]<=1000000:raise ValueError("Invalid max_output_tokens")
     trials=plan["trials"];prompts=plan["prompts"]
     style=plan.get("repair_style","legacy")
-    if style not in ("legacy","compact","focused"):raise ValueError("Unknown repair style")
+    if style not in ("legacy","compact","focused","escalating"):raise ValueError("Unknown repair style")
     if style=="focused":
         alternate=plan["repair_prompts"]
         if alternate.keys()!=prompts.keys():raise ValueError("Repair prompt keys differ")
         for p in alternate.values():
             if hashlib.sha256(p["text"].encode("utf-8")).hexdigest()!=p["sha256"]:raise ValueError("Repair prompt hash mismatch")
     elif "repair_prompts" in plan:raise ValueError("Unexpected repair prompts")
+    if style=="escalating":
+        contexts=plan["retry_contexts"]
+        if type(contexts) is not dict or contexts.keys()!=prompts.keys():raise ValueError("Retry context keys differ")
+        for key,ctx in contexts.items():
+            if type(ctx) is not dict or set(ctx)!={"lean","broad","starter_sha256"}:raise ValueError("Invalid retry context")
+            for variant in ("lean","broad"):
+                p=ctx[variant]
+                if (type(p) is not dict or set(p)!={"text","sha256"} or type(p["text"]) is not str
+                    or hashlib.sha256(p["text"].encode("utf-8")).hexdigest()!=p["sha256"]):
+                    raise ValueError("Retry context hash mismatch")
+            h=ctx["starter_sha256"]
+            if h is not None and (type(h) is not str or len(h)!=64 or any(c not in "0123456789abcdef" for c in h)):
+                raise ValueError("Invalid starter hash")
+            if h is not None:
+                from evo_bench.repair_context import starter_from_text
+                if any(digest(starter_from_text(ctx[v]["text"]))!=h for v in ("lean","broad")):
+                    raise ValueError("Frozen starter hash mismatch")
+            if key.endswith("/python") and (h is not None or ctx["lean"]!=prompts[key] or ctx["broad"]!=prompts[key]):
+                raise ValueError("Python retry control mismatch")
+    elif "retry_contexts" in plan:raise ValueError("Unexpected retry contexts")
+
     if not trials or len(trials)>4000:raise ValueError("Invalid trial count")
     ids=set();keys=set()
     for trial in trials:
@@ -142,7 +167,7 @@ def main():
     p.add_argument("--seed",type=int,default=17);p.add_argument("--repeats",type=int,default=3)
     p.add_argument("--max-attempts",type=int,default=3);p.add_argument("--max-output-tokens",type=int,default=4096)
     p.add_argument("--kind",choices=("synthetic","model"),default="synthetic")
-    p.add_argument("--guide-style",choices=("quick","compact","adaptive","selective","full"),default="quick");p.add_argument("--repair-style",choices=("legacy","compact","focused"),default="legacy");p.add_argument("--settings",type=Path);p.add_argument("--out",type=Path,required=True)
+    p.add_argument("--guide-style",choices=("quick","compact","adaptive","selective","full"),default="quick");p.add_argument("--repair-style",choices=("legacy","compact","focused","escalating"),default="legacy");p.add_argument("--settings",type=Path);p.add_argument("--out",type=Path,required=True)
     p=sub.add_parser("prompt");p.add_argument("plan",type=Path);p.add_argument("trial_id")
     p=sub.add_parser("summarize");p.add_argument("plan",type=Path);p.add_argument("records",type=Path);p.add_argument("--out",type=Path)
     try:

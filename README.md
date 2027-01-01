@@ -1,6 +1,6 @@
 # EVO — experimental AI-first programming language
 
-**Milestone 0.25 (selective generation context).**
+**Milestone 0.26 (progressive repair context).**
 
 EVO is designed to minimize end-to-end software development time for language models, not merely source length. The language changes in response to token counts, executable correctness, generation reliability and runtime measurements.
 
@@ -21,6 +21,12 @@ Extract this archive, then open a terminal in its root:
 The last command needs `tiktoken` (install using `python -m pip install tiktoken`). It creates `evo_full_program_results.json`. Without it, `python benchmark.py` measures characters, output equality and local runtime instead.
 
 **Trust boundary:** EVO executes transpiled Python in the current process or as a standalone Python file. It is not a secure sandbox. Run only trusted source code. Generated programs have ordinary user-level filesystem privileges.
+
+## Changes in 0.26
+
+- Opt-in `escalating` retry style: frozen selective guide for the first ordinary failed, well-formed file-map attempt; frozen compact guide on timeout, invalid map, or subsequent failure. No assumption of server-side conversation memory. Exact repeated EVO starter file maps are deduplicated; Python compact control remains identical.
+- On ten known-broken public EVO starters, first-retry text 4757/4734 tokens vs focused 10571/10520 and legacy 15451/15360 (o200k_base/cl100k_base). Across all 100 length examples (90 correct-source proxies), 54810/54512 vs focused 82837/82538. Repeated failure broadens context, so savings are not guaranteed across attempts.
+- Frozen retry variants and starter identity checks, deterministic mocked resume, matched-arm comparison. First-attempt guide remains independently selectable and quick/legacy remain defaults. Runtime grammar/corpus unchanged. See `evo_bench/ESCALATING.md`. No provider usage or independent model accuracy claims.
 
 ## Changes in 0.25
 
