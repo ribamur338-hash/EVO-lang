@@ -1,4 +1,4 @@
-# EVO 0.27 quick guide
+# EVO 0.28 quick guide
 EVO compiles to Python 3.10+. Use trusted code only. Read AI_GUIDE.md for full semantics. No invented commands.
 - UTF-8; ASCII identifiers; # comments; 4-space indentation, colon blocks, one statement per line. No semicolons. Literals true,false,null; strings in quotes; lists [1,2], maps {"a":1}.
 - Assignment x=1, x+=2, x++, x--, xs[0]=3, m["a"]+=1. Index from 0, negative indices and slices on reads. No field/slice writes.
@@ -9,6 +9,7 @@ EVO compiles to Python 3.10+. Use trusted code only. Read AI_GUIDE.md for full s
   Typed named params/result optional: int,float,num,str,bool,list,map,null,fn,any. num=int/float, bool distinct; shallow checks on call/return, no conversion. Defaults defined once. Block function fn f(x): then indented return x. Arrows x=>x*2, (a,b)=>a+b, ()=>1; (x=>x+1)(2). No keyword arguments. Lexical closures.
 - Local files import name as n (same directory, name.evo, top-level, no cycles); n.f(x) or n["sum"](x) if member special. Direct public top-level assignments/functions exported. import math allowed outside data profile.
 - Collections: xs.len, xs.sum, xs.stats, xs.freq, xs.asc, xs.desc, xs.unique, xs.flat, xs.zip(ys). Implicit it: xs.map(it*2), xs.filter(it>0), xs.count(it>0), xs.any(it>0), xs.all(it>0), xs.group(it[0]), xs.find(it>0), xs.asc(it[0]), xs.unique(it[0]). xs.sum(it*it if it>0), xs.stats(it if it>0), xs.freq(it if it>0); only these 3 support guard. For callback use xs.map(f(it)). find returns null if no match. Stats gives count,sum,min,max,mean; empty min/max/mean null. Ordered sets a|b,a&b,a\b,a^b.
+- indexof(xs,v) first index or -1 (list/string); bsearch(xs,v) first index or -1, bounds(xs,v) half-open equal range (ascending lists, unchecked). top(xs,k,key=null,largest=true) stable ordered partial selection; merge(a,b,...) stable sorted merge (ascending inputs).
 - Numeric arrays: a@b dot/matrix product; a.*b elementwise or scalar multiplication; a.T transpose; a.shape dimensions. Rectangular finite numeric data; matching dimensions.
 - fold(xs,0,(a,x)=>a+x), chunks(xs,3), partition(xs,x=>x>0) -> [yes,no], clamp(x,0,10). Lists/map methods append,get,etc. len,sum,min,max,abs,round,range,sorted,int,float,str,bool.
 - gcd(a,b), lcm(a,b), factorial(n), isprime(n), primes(n) (strictly below n), base(x,b) (signed lowercase radix 2..36, no prefix), reverse(list_or_str), scan(xs,initial,(a,x)=>a+x) (successive accumulators excluding initial). Integer utilities reject bool/float; factorial/primes bounds nonnegative.

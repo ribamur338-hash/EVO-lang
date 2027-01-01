@@ -9,7 +9,7 @@ from types import SimpleNamespace
 import evo_runtime as rt
 
 BUILTINS=frozenset("abs min max round sum len sorted range enumerate zip int float str bool list dict any all pow".split())
-UTILITIES=frozenset("fold chunks partition clamp gcd lcm factorial isprime primes base reverse scan apply rotate runs median dist2 occurs fib digits prod scanmax guardfold maxrun runheads".split())
+UTILITIES=frozenset("fold chunks partition clamp gcd lcm factorial isprime primes base reverse scan apply rotate runs median dist2 occurs fib digits prod scanmax guardfold maxrun runheads indexof bsearch bounds top merge".split())
 HELPERS=frozenset("_evo_iter _evo_print _evo_raise _evo_group _evo_any _evo_all _evo_stats _evo_freq _evo_order _evo_unique _evo_find _evo_setop _evo_zip _evo_flat _evo_matmul _evo_mul _evo_transpose _evo_shape _evo_regex_test _evo_Exception _evo_exception_text _evo_assert_fail _evo_throws _evo_recover _evo_coalesce _evo_typed".split())
 NAMESPACES={"json":("parse","stringify"),"csv":("parse","stringify"),"rx":("scan","replace")}
 METHODS=frozenset("append extend pop insert remove clear copy get keys values items setdefault update lower upper strip lstrip rstrip split join replace startswith endswith count index".split())

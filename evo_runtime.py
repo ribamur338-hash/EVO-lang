@@ -11,6 +11,10 @@ from math import isfinite as _evo_isfinite
 import builtins as _evo_builtins
 import inspect as _evo_inspect
 import functools as _evo_functools
+import heapq as _evo_heapq
+from bisect import bisect_left as _evo_bisect_left, bisect_right as _evo_bisect_right
+from itertools import chain as _evo_chain
+from operator import mul as _evo_operator_mul
 
 class EvoError(RuntimeError): pass
 class EvoAssertion(EvoError): pass
@@ -124,6 +128,7 @@ def _evo_order(values, descending=False, keyed=False):
     return [item for key,item in pairs]
 
 def _evo_unique(values, keyed=False):
+    if not keyed:return _evo_builtins.list(_evo_builtins.dict.fromkeys(values))
     seen=_evo_builtins.set()
     result=[]
     for value in values:
@@ -132,6 +137,40 @@ def _evo_unique(values, keyed=False):
             seen.add(key)
             result.append(item)
     return result
+
+def indexof(xs,target):
+    """First matching index, or -1. Lists and strings only."""
+    kind=_evo_builtins.type(xs)
+    if kind is _evo_builtins.str:return xs.find(target)
+    if kind is not _evo_builtins.list:raise EvoError("indexof requires a list or string")
+    try:return xs.index(target)
+    except ValueError:return -1
+
+def bsearch(xs,target):
+    """First matching index in an ascending list, or -1."""
+    if _evo_builtins.type(xs) is not _evo_builtins.list:raise EvoError("bsearch requires a sorted list")
+    i=_evo_bisect_left(xs,target)
+    return i if i<_evo_builtins.len(xs) and xs[i]==target else -1
+
+def bounds(xs,target):
+    """Half-open equal range, or identical insertion indices."""
+    if _evo_builtins.type(xs) is not _evo_builtins.list:raise EvoError("bounds requires a sorted list")
+    return [_evo_bisect_left(xs,target),_evo_bisect_right(xs,target)]
+
+def top(xs,k,key=None,largest=True):
+    """Stable partial selection in descending (or ascending) order."""
+    if _evo_builtins.type(k) is not _evo_builtins.int or k<0:raise EvoError("top requires a nonnegative integer k")
+    if key is not None and not _evo_builtins.callable(key):raise EvoError("top key must be callable or null")
+    if _evo_builtins.type(largest) is not _evo_builtins.bool:raise EvoError("top largest must be boolean")
+    if not k:return []
+    select=_evo_heapq.nlargest if largest else _evo_heapq.nsmallest
+    return select(k,xs,key=key)
+
+def merge(*sequences):
+    """Stable merge of ascending iterables; sorted input is a precondition."""
+    if _evo_builtins.len(sequences)==2:
+        return _evo_builtins.sorted(_evo_chain.from_iterable(sequences))
+    return _evo_builtins.list(_evo_heapq.merge(*sequences))
 
 def _evo_find(values):
     return _evo_builtins.next(_evo_builtins.iter(values),None)
@@ -437,11 +476,31 @@ def _evo_product(a,b):
 def _evo_round_number(value):
     return _evo_builtins.float(value) if _evo_builtins.isinstance(value,_evo_fraction) else value
 
+def _evo_scaled_vector(values):
+    # All finite binary float denominators are powers of two. Use one
+    # common denominator per vector, avoiding fraction normalization per pair.
+    if not _evo_builtins.any(_evo_builtins.type(x) is _evo_builtins.float for x in values):
+        return values,0,False
+    pairs=[]
+    for x in values:
+        if _evo_builtins.type(x) is _evo_builtins.float:
+            n,d=x.as_integer_ratio()
+            pairs.append((n,d.bit_length()-1))
+        else:
+            pairs.append((x,0))
+    shift=_evo_builtins.max(k for _,k in pairs)
+    return [n<<(shift-k) for n,k in pairs],shift,True
+
+def _evo_scaled_dot(a,b):
+    av,ak,af=a;bv,bk,bf=b
+    total=_evo_builtins.sum(_evo_builtins.map(_evo_operator_mul,av,bv))
+    if af or bf:
+        shift=ak+bk
+        return _evo_builtins.float(_evo_fraction(total,1<<shift)) if shift else _evo_builtins.float(total)
+    return total
+
 def _evo_dot(a,b):
-    total=0
-    for x,y in _evo_builtins.zip(a,b):
-        total+=_evo_product(x,y)
-    return _evo_round_number(total)
+    return _evo_scaled_dot(_evo_scaled_vector(a),_evo_scaled_vector(b))
 
 def _evo_matmul(a,b):
     sa,sb=_evo_shape(a),_evo_shape(b)
@@ -452,11 +511,13 @@ def _evo_matmul(a,b):
     if _evo_builtins.len(sa)==1 and _evo_builtins.len(sb)==1:
         return _evo_dot(a,b)
     if _evo_builtins.len(sb)==1:
-        return [_evo_dot(row,b) for row in a]
-    cols=_evo_builtins.list(_evo_builtins.zip(*b))
+        right=_evo_scaled_vector(b)
+        return [_evo_scaled_dot(_evo_scaled_vector(row),right) for row in a]
+    cols=[_evo_scaled_vector(col) for col in _evo_builtins.zip(*b)]
     if _evo_builtins.len(sa)==1:
-        return [_evo_dot(a,col) for col in cols]
-    return [[_evo_dot(row,col) for col in cols] for row in a]
+        left=_evo_scaled_vector(a)
+        return [_evo_scaled_dot(left,col) for col in cols]
+    return [[_evo_scaled_dot(left,col) for col in cols] for left in _evo_builtins.map(_evo_scaled_vector,a)]
 
 def _evo_mul(a,b):
     sa,sb=_evo_shape(a),_evo_shape(b)

@@ -17,6 +17,9 @@ CARDS = {
     "collections": (
         r"\b(list|lists|integers|arrays|array|arrays|sequence|sequences|items?|elements?|rows?|pairs?|sort\w*|distinct|unique|dedup\w*|filter\w*|map|maps|dictionary|keys?|count\w*|sum\w*|group\w*|merge\w*|flatten\w*|find\w*|first|last)\b",
         "Collections: xs.len,.sum,.asc,.desc,.unique,.flat properties; xs.zip(ys) pairs to shorter length. Implicit it: xs.map(it*2),.filter(it>0),.count(it>0),.any(it>0),.all(it>0),.group(it[0]),.find(it>0),.asc(it[0]),.desc(it[0]),.unique(it[0]). Callback .map(f(it)), not .map(f); no match=null. .sum(expr if predicate) fused; only sum/stats/freq support guards. Ordered stable sort; unique first occurrence.\n"),
+    "search_order": (
+        r"\b(search\w*|index\w*|rank\w*|largest|smallest|top|merge\w*|sort\w*|equal range)\b",
+        "Search/order: indexof(xs,v) first index or -1 (list/string); ascending lists: bsearch(xs,v) first index or -1, bounds(xs,v) half-open equal range. top(xs,k,key=null,largest=true) stable partial sort; merge(a,b,...) stable ascending merge. Sorted inputs unchecked.\n"),
     "statistics": (
         r"\b(statistic\w*|mean|average|frequency|frequencies|histogram\w*|occurrences?|median|quantile\w*|variance|distribution\w*|extrema)\b",
         "Statistics: xs.stats,.freq or .stats(it if predicate),.freq(it if predicate). Stats keys count,sum,min,max,mean; empty min/max/mean=null. Finite numeric inputs (not bool); freq hashable keys. median(xs) nonempty finite numeric list -> float.\n"),
@@ -67,7 +70,7 @@ def select(prompt, category, mode):
         return (), "complex_or_unsupported"
     selected={name for name,pattern in COMPILED.items() if pattern.search(prompt)}
     # Sequence and aggregate cards commonly compose with collection expressions.
-    if selected & {"sequences","statistics","sets","vectors"}:
+    if selected & {"sequences","statistics","sets","vectors","search_order"}:
         selected.add("collections")
     if mode=="project" or category=="modules":
         selected.update(("modules","collections"))

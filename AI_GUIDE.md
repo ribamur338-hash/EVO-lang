@@ -1,4 +1,4 @@
-# EVO 0.27 — coding-agent language guide
+# EVO 0.28 — coding-agent language guide
 
 ## Contract
 
@@ -538,3 +538,9 @@ Do not emit `const` declarations, ambiguous BASIC equality with `=`, class decla
 6. Compare outputs with an independent reference. Report any unsupported feature rather than inventing working syntax.
 
 You do not need to retrain a language model to attempt this process. A specification, examples and execution feedback are sufficient to test in-context learning. Actual model proficiency must be measured, not assumed.
+
+### Search and partial ordering (0.28)
+
+indexof(xs,v) first index or -1 (list/string); bsearch(xs,v) first index or -1, bounds(xs,v) half-open equal range (ascending lists, unchecked). top(xs,k,key=null,largest=true) stable ordered partial selection; merge(a,b,...) stable sorted merge (ascending inputs).
+
+Supply top options positionally; key is a function or null, k is a nonnegative integer. k=0 consumes nothing; ties preserve input order. For bsearch/bounds, values must have consistent ascending comparison/equality. bounds returns identical insertion indices if absent. merge accepts zero or more ascending iterables and keeps duplicates. No sorted-input validation or mutation. Matrix @ uses exact scaled integer arithmetic with one final float rounding per dot; mixed inputs may require more temporary memory.

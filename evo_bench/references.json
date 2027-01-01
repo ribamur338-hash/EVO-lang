@@ -169,7 +169,7 @@
   },
   "first_index": {
     "evo": {
-      "main.evo": "solve(x)=x[0].index(x[1])!?-1"
+      "main.evo": "solve(x)=apply(indexof,x)"
     },
     "python": {
       "main.py": "def solve(x):return x[0].index(x[1]) if x[1] in x[0] else -1"
@@ -313,7 +313,7 @@
   },
   "merge_sorted": {
     "evo": {
-      "main.evo": "solve(x)=(x[0]+x[1]).asc"
+      "main.evo": "solve(x)=apply(merge,x)"
     },
     "python": {
       "main.py": "def solve(x):return sorted(x[0]+x[1])"
@@ -711,7 +711,7 @@
   },
   "sorted_keys": {
     "evo": {
-      "main.evo": "solve(x)=sorted(x.keys())"
+      "main.evo": "solve(x)=x.asc"
     },
     "python": {
       "main.py": "def solve(x):return sorted(x)"

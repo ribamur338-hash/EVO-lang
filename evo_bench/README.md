@@ -1,4 +1,4 @@
-# EVO-Bench — public development corpus v0.27
+# EVO-Bench — public development corpus v0.28
 
 100 task prompts, 300 explicitly authored input/expected-output cases,
 100 EVO references and 100 Python references. Categories:
@@ -87,6 +87,14 @@ EVO is shorter on 79, tied on 2 and longer on 19 (o200k_base).
 The reference implementations are not guaranteed token-optimal, and this
 corpus was designed by the EVO authors. These figures are descriptive of
 the supplied sources only, not a general language ranking or model savings.
+## 0.28 reference results
+
+Same 100 tasks, 300 cases and Python sources. All 300 cases pass in both languages.
+EVO source totals 1317/1311 tokens vs 1331/1324 in 0.27 and Python 2071/2068;
+99 wins and one tie / 100 wins in o200k_base/cl100k_base, respectively.
+All four archived reference manifests remain comparable. See ALGORITHMS_028.md.
+These are trusted authored development references, not independent model results.
+
 ## 0.27 reference results
 
 Tasks, cases and all Python references unchanged. Archived 0.18/0.19/0.24

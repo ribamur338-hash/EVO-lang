@@ -1,6 +1,6 @@
 # EVO — experimental AI-first programming language
 
-**Milestone 0.27 (streaming algorithms and exact fast number theory).**
+**Milestone 0.28 (exact scaled matrix arithmetic and search/order algorithms).**
 
 EVO is designed to minimize end-to-end software development time for language models, not merely source length. The language changes in response to token counts, executable correctness, generation reliability and runtime measurements.
 
@@ -21,6 +21,12 @@ Extract this archive, then open a terminal in its root:
 The last command needs `tiktoken` (install using `python -m pip install tiktoken`). It creates `evo_full_program_results.json`. Without it, `python benchmark.py` measures characters, output equality and local runtime instead.
 
 **Trust boundary:** EVO executes transpiled Python in the current process or as a standalone Python file. It is not a secure sandbox. Run only trusted source code. Generated programs have ordinary user-level filesystem privileges.
+
+## Changes in 0.28
+
+- Exact matrix products now scale finite binary floats to integers once per row/column and round only the final dot product; pure integer results stay exact. Added indexof, bsearch, bounds, top, merge; unkeyed unique uses ordered hash keys. No grammar change.
+- Three shorter EVO source references on unchanged public tasks/cases/Python references. All 300 cases pass in both languages: 1317/1311 vs Python 2071/2068 tokens (o200k_base/cl100k_base), 36.4%/36.6% fewer. Selective search guidance adds 1112 tokens in each encoding across all 100 prompts vs 0.27. No model-usage claim.
+- Local benchmark: exact float 32x32 matrix product 168.5 -> 6.4 ms; top 10 of 100k 24.6 -> 1.4 ms. Timings are machine/input specific; float scaling increases traced memory in this example. Binary search requires pre-sorted inputs. See `evo_bench/ALGORITHMS_028.md`.
 
 ## Changes in 0.27
 

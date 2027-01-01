@@ -62,12 +62,12 @@ a("rotate_left","Given [list,k] with k>=0, rotate left by k modulo length; empty
 a("prefix_sums","Return inclusive prefix sums of integer list.","solve(x)=scan(x,0,(a,v)=>a+v)","def solve(x):\n import itertools\n return list(itertools.accumulate(x))",[([],[]),([1,-2,3],[1,-1,2]),([0,0],[0,0])])
 a("max_subarray","Return maximum sum of a nonempty contiguous subarray; x is nonempty.","solve(x)=scanmax(x,0,(a,v)=>max(v,a+v))","def solve(x):\n s=b=x[0]\n for v in x[1:]:s=max(v,s+v);b=max(b,s)\n return b",[([-4,-2],-2),([1,-3,4,2,-1],6),([0],0)])
 a("second_largest","Return second-largest distinct integer, or null if fewer than two distinct values.","solve(x)=x.unique.desc[1]!?null","def solve(x):\n s=sorted(set(x),reverse=True)\n return s[1] if len(s)>1 else None",[([],None),([5,5],None),([4,8,4,1],4)])
-a("first_index","Given [list,target], return first zero-based index of target or -1.","solve(x)=x[0].index(x[1])!?-1","def solve(x):return x[0].index(x[1]) if x[1] in x[0] else -1",[([[],1],-1),([[8,3,8],8],0),([[1,2],3],-1)])
+a("first_index","Given [list,target], return first zero-based index of target or -1.","solve(x)=apply(indexof,x)","def solve(x):return x[0].index(x[1]) if x[1] in x[0] else -1",[([[],1],-1),([[8,3,8],8],0),([[1,2],3],-1)])
 a("longest_run","Return length of longest strictly increasing contiguous run; empty gives 0.","solve(x)=maxrun(x,(a,b)=>a<b)","def solve(x):\n if not x:return 0\n b=n=1\n for i in range(1,len(x)):\n  n=n+1 if x[i]>x[i-1] else 1\n  b=max(b,n)\n return b",[([],0),([1,2,2,3,4],3),([4,3],1)])
 a("fizzbuzz","Return strings for 1 through x: FizzBuzz for multiples of 15, Fizz for 3, Buzz for 5, otherwise decimal number.","solve(x)=(1..(x+1)).map(it%15==0?\"FizzBuzz\":it%3==0?\"Fizz\":it%5==0?\"Buzz\":str(it))","def solve(x):return ['FizzBuzz' if i%15==0 else 'Fizz' if i%3==0 else 'Buzz' if i%5==0 else str(i) for i in range(1,x+1)]",[(0,[]),(5,["1","2","Fizz","4","Buzz"]),(3,["1","2","Fizz"])])
 a("balanced_parens","Return whether a string containing only parentheses is balanced.","solve(x)=guardfold(x,0,(a,c)=>a+(c==\"(\"?1:-1),a=>a>=0)==0","def solve(x):\n n=0\n for c in x:\n  n+=1 if c=='(' else -1\n  if n<0:return False\n return n==0",[("",True),("(())",True),(")(",False)])
 a("adjacent_dedup","Remove adjacent duplicate integers, retaining nonadjacent repetitions.","solve(x)=runheads(x,(a,b)=>a==b)","def solve(x):return [v for i,v in enumerate(x) if i==0 or v!=x[i-1]]",[([],[]),([1,1,2,1],[1,2,1]),([0,0],[0])])
-a("merge_sorted","Given two ascending integer lists, return their sorted merge retaining duplicates.","solve(x)=(x[0]+x[1]).asc","def solve(x):return sorted(x[0]+x[1])",[([[],[]],[]),([[1,3],[2,3]],[1,2,3,3]),([[],[-1]],[-1])])
+a("merge_sorted","Given two ascending integer lists, return their sorted merge retaining duplicates.","solve(x)=apply(merge,x)","def solve(x):return sorted(x[0]+x[1])",[([[],[]],[]),([[1,3],[2,3]],[1,2,3,3]),([[],[-1]],[-1])])
 
 # 15 mathematics tasks.
 m("clamp_bounds","Given [value,lower,upper] with lower<=upper, clamp to bounds.","solve(x)=apply(clamp,x)","def solve(x):return min(x[2],max(x[1],x[0]))",[([5,0,3],3),([-2,0,3],0),([2,0,3],2)])
@@ -99,7 +99,7 @@ t("json_parse","Parse a valid JSON string and return the resulting value.","solv
 t("json_default","Given a map, return key 'name' or 'unknown' if key missing; preserve explicit null.","solve(x)=x.get(\"name\",\"unknown\")","def solve(x):return x.get('name','unknown')",[({}, "unknown"),({"name":None},None),({"name":""},"")])
 t("vowel_count","Count ASCII vowels a,e,i,o,u in text, case-insensitive.","solve(x)=list(x.lower()).count(it in \"aeiou\")","def solve(x):return sum(c in 'aeiou' for c in x.lower())",[("AbE",2),("",0),("rhythm",0)])
 t("reverse_text","Reverse a string by Unicode code points.","solve(x)=reverse(x)","def solve(x):return x[::-1]",[("abc","cba"),("", ""),("éa","aé")])
-t("sorted_keys","Return sorted string keys of a map.","solve(x)=sorted(x.keys())","def solve(x):return sorted(x)",[({},[]),({"b":1,"a":2},["a","b"]),({"z":0},["z"])])
+t("sorted_keys","Return sorted string keys of a map.","solve(x)=x.asc","def solve(x):return sorted(x)",[({},[]),({"b":1,"a":2},["a","b"]),({"z":0},["z"])])
 t("digit_runs","Return all maximal runs of ASCII digits in text.","solve(x)=rx.scan(x,\"[0-9]+\")","def solve(x):\n import re\n return re.findall('[0-9]+',x)",[("ab12c3",["12","3"]),("",[]),("x٠9",["9"])])
 t("normalize_spaces","Collapse whitespace runs to one ASCII space; remove outer whitespace.","solve(x)=\" \".join(x.split())","def solve(x):return ' '.join(x.split())",[(" a\t b ","a b"),("", ""),("x\ny","x y")])
 
