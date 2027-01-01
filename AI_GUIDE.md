@@ -1,8 +1,33 @@
-# EVO 0.14 — coding-agent language guide
+# EVO 0.15 — coding-agent language guide
 
 ## Contract
 
 Write only the implemented syntax listed below. Use the smallest clear, correct program. Prefer native EVO aggregations when they accurately express the intended work. Run the program and test expected outputs. Proposed instructions are not accepted as language features until implemented and tested.
+
+## Compact functions and token optimizer (0.15)
+
+    add(a,b=2)=a+b
+    print add(3)
+
+The short declaration is equivalent to `fn add(a,b=2)=>a+b` for untyped
+expression functions. Defaults, lexical scope, recursion and module exports
+follow named-function semantics. Use `fn` for block bodies and type contracts.
+A call-shaped left hand side followed by = now declares a function; it is not
+a writable call target. Parameters must be names with optional defaults.
+
+    python evo.py optimize file.evo
+    python evo.py optimize file.evo --json
+    python evo.py optimize file.evo --apply
+
+Requires optional tiktoken. The optimizer searches existing syntax variants
+(spacing, parentheses, quotes, not/!, increment, simple collection/range
+aliases, compact functions), preserving the generated Python AST, original
+source-line mapping, exports/imports and native tests. It accepts a candidate
+only if neither o200k_base nor cl100k_base increases and at least one falls.
+Preview is default; --apply changes only the entry file. It never executes
+source or loads dependencies. Source cap 128 KiB; --max-checks defaults to 512
+(range 1..4096). Local search, not a global minimum, model-token measurement,
+or equivalence proof for arbitrary source/host introspection. Review and test.
 
 ## Candidate gate and process limits (0.14)
 
@@ -203,7 +228,7 @@ fn apply(f,x)=>f(x)
 print apply(x=>x+1,4)
 ```
 
-Function declarations support positional parameter names, trailing defaults and a single expression after `=>`, or an indented statement suite with return. Defaults are evaluated once, left to right, at definition time; mutable defaults are shared between invocations. Prefer immutable defaults, or use null and allocate a new list/map in the body. Required parameters cannot follow optional ones. No keyword arguments or forward declarations. Optional named-function types are described below.
+Function declarations (including the compact untyped expression form) support positional parameter names, trailing defaults and a single expression after `=>`, or an indented statement suite with return. Defaults are evaluated once, left to right, at definition time; mutable defaults are shared between invocations. Prefer immutable defaults, or use null and allocate a new list/map in the body. Required parameters cannot follow optional ones. No keyword arguments or forward declarations. Optional named-function types are described below.
 
 Anonymous expression functions use `x=>expression` for one parameter, `(x,y)=>expression` for multiple and `()=>expression` for none. Their parameters have no defaults. Functions are first-class values: store them, pass them, return them, or call them. Arrow bodies extend through the expression until a delimiter; parenthesize functions when calling immediately (e.g. `(x=>x+1)(4)`) or using as operands or conditional branches. Closures have Python-style lexical scope and late binding of captured names. There are no explicit global/nonlocal declarations. Avoid shadowing standard library names or creating closures over implicit `it` when you intend to capture each separate item; use named parameters instead.
 

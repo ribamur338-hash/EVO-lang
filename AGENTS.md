@@ -30,6 +30,7 @@ syntax belongs in EXPERIMENTS.md until implemented and tested.
 - Run `python benchmark_functions.py` for functions and standard utilities; compare complete programs and verify callback evaluation, default semantics and empty inputs.
 - Run `python benchmark_types.py` for runtime contracts, static diagnostics and syntax-token candidates. Compare guards, not annotations alone.
 - Run `python benchmark_agents.py` for same-tokenizer AI-oriented language snippets; distinguish executed references from lexical-only ones.
+- Run `python benchmark_optimize.py` and `python benchmark_crosslang.py` for actual token counts and output regression; distinguish Julia/Rust lexical references from executed cases. Preview optimizer changes before applying.
 - Run `python benchmark_limits.py` on Linux for feedback lengths and resource limits; the validation gate is not token-constrained decoding.
 - Run `python benchmark_context.py` for guide-token and restricted-profile regression; never describe this as a secure sandbox.
 - Run `python benchmark_repairs.py` for candidate repair and refusal cases. Preview `fix` before using explicit `--apply`.

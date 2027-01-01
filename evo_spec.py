@@ -4,8 +4,10 @@ import evo_policy
 
 def manifest():
     return {
-        "version":"0.14",
+        "version":"0.15",
         "grammar":"grammar.ebnf",
+        "compact_function":"name(params)=expr (untyped expression function)",
+        "optimizer":{"command":"optimize","encodings":["o200k_base","cl100k_base"],"executes":False,"criterion":"equal generated AST and source maps; neither token count increases"},
         "validation":{"command":"validate - --profile data","format":"{ok,errors:[[line,code,message]]}","executes":False},
         "limited_execution":{"command":"limit","platform":"Linux","sandbox":False},
         "grammar_authority":"hand-written compiler; EBNF is a contextual approximation",

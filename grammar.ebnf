@@ -1,13 +1,15 @@
-(* EVO 0.14: source grammar, EBNF + indentation/Pratt constraints.
+(* EVO 0.15: source grammar, EBNF + indentation/Pratt constraints.
    This is a specification of the hand-written parser, not its generator.
    NEWLINE/INDENT/DEDENT are conceptual scanner tokens; blank/comment lines ignored.
    See AI_GUIDE.md and the JSON manifest from "python evo.py spec". *)
 
 program       = { statement } ;
-statement     = simple NEWLINE | function | if_stmt | while_stmt | for_stmt
+statement     = simple NEWLINE | function | short_fn | if_stmt | while_stmt | for_stmt
               | try_stmt | test_stmt ;
 suite         = ":" NEWLINE INDENT statement { statement } DEDENT ;
 function      = "fn" [ type ] name "(" [ parameters ] ")" ( "=>" expr NEWLINE | suite ) ;
+short_fn      = name "(" [ short_parameters ] ")" "=" expr NEWLINE ;
+short_parameters = name [ "=" expr ] { "," name [ "=" expr ] } ;
 parameters    = parameter { "," parameter } ;
 parameter     = [ type ] name [ "=" expr ] ;
 type          = "int" | "float" | "num" | "str" | "bool" | "list" | "map" | "null" | "fn" | "any" ;

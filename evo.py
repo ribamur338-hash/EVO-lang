@@ -1,4 +1,4 @@
-"""EVO 0.14 experimental: lexer, parser, Python transpiler and run/check CLI."""
+"""EVO 0.15 experimental: lexer, parser, Python transpiler and run/check CLI."""
 import argparse
 import ast
 import keyword
@@ -358,6 +358,17 @@ class Compiler:
                     self.emit(depth,f"{alias} = _evo_import({name!r})")
             elif head=="const":raise EvoSyntax(f"Line {n}: const is not implemented yet")
             else:
+                # Julia-inspired compact declaration. A call followed by "="
+                # was not a valid assignment in earlier EVO versions.
+                if len(t)>=4 and NAME.fullmatch(head) and t[1]=="(":
+                    j=closing_paren(t,1,n)
+                    if j+1<len(t) and t[j+1]=="=":
+                        name=identifier(head,n)
+                        params=parameters(t[2:j],n,defaults=True)
+                        if depth==0 and not name.startswith("_"):self.exports.add(name)
+                        self.emit(depth,f"def {name}({', '.join(params)}):")
+                        self.emit(depth+1,"return "+expression(t[j+2:],n))
+                        continue
                 assignment=assignment_statement(t,n)
                 if assignment:
                     statement,name=assignment
@@ -515,6 +526,11 @@ def main():
         if name=="fix":p.add_argument("--apply",action="store_true")
         if name in ("run","test"):p.add_argument("--profile",choices=("data",))
         if name=="audit":p.add_argument("--json",action="store_true")
+    p=sub.add_parser("optimize",help="preview AST-equivalent token minimization (requires tiktoken)")
+    p.add_argument("file",type=Path)
+    p.add_argument("--apply",action="store_true")
+    p.add_argument("--json",action="store_true")
+    p.add_argument("--max-checks",type=int,default=512)
     p=sub.add_parser("validate",help="nonexecuting parser/policy gate; compact JSON")
     p.add_argument("file",help="source path or - for stdin")
     p.add_argument("--profile",choices=("data",))
@@ -538,6 +554,9 @@ def main():
         if args.command=="guide":
             print(Path(__file__).with_name("AI_QUICK.md").read_text(encoding="utf-8"),end="")
             return 0
+        if args.command=="optimize":
+            from evo_optimize import cli
+            return cli(args.file,args.apply,args.json,args.max_checks)
         if args.command=="validate":
             from evo_validate import validate,format_plain
             source=sys.stdin.read() if args.file=="-" else Path(args.file).read_text(encoding="utf-8-sig")

@@ -1,6 +1,6 @@
 # EVO — experimental AI-first programming language
 
-**Milestone 0.14 (candidate validation and bounded Linux execution).**
+**Milestone 0.15 (token optimizer and compact expression functions).**
 
 EVO is designed to minimize end-to-end software development time for language models, not merely source length. The language changes in response to token counts, executable correctness, generation reliability and runtime measurements.
 
@@ -21,6 +21,14 @@ Extract this archive, then open a terminal in its root:
 The last command needs `tiktoken` (install using `python -m pip install tiktoken`). It creates `evo_full_program_results.json`. Without it, `python benchmark.py` measures characters, output equality and local runtime instead.
 
 **Trust boundary:** EVO executes transpiled Python in the current process or as a standalone Python file. It is not a secure sandbox. Run only trusted source code. Generated programs have ordinary user-level filesystem privileges.
+
+## Changes in 0.15
+
+- Compact untyped expression functions: `add(a,b)=a+b` is equivalent to `fn add(a,b)=>a+b`; optional defaults, named scope and exports are preserved. The old syntax remains valid. Typed and block declarations use `fn`. Previously invalid call-shaped assignment is now declaration syntax.
+- `python evo.py optimize file.evo` (optional tiktoken) previews a bounded local search. Candidate edits preserve the generated Python AST, source-line mapping, import/export metadata and native tests; neither tokenizer count may increase, at least one must decrease. `--json` returns the proposed source and measured counts; `--apply` explicitly writes the entry file after checking it is unchanged. No source execution or dependency loading. Not a global minimum or equivalence proof for source-introspecting programs.
+- `benchmark_optimize.py`: 14 existing examples and 8 deliberately verbose examples retained identical generated AST and output. Canonical code went from 779/777 to 775/774 tokens; verbose code 149/149 to 103/103 (o200k_base/cl100k_base). These corpora are small and hand-selected.
+- `benchmark_crosslang.py`: five small-integer function snippets, EVO 45/44, Python 64/64, JavaScript 76/76, Julia 47/46, Rust 104/101. EVO/Python/JavaScript each pass 20 cases locally (Node needed for JS); Julia/Rust lexical reference only. Shared input domain, differing type guarantees, no invocation harness or model trials. No full-language ranking.
+- Actual token-level constrained decoding and external model trials remain pending; optimization uses the real parser after generation.
 
 ## Changes in 0.14
 
