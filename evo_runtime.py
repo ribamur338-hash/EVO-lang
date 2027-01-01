@@ -65,6 +65,9 @@ def _evo_throws(action,line,description):
         return
     raise EvoAssertion(f"Line {line}: expected an error: {description}")
 
+def _evo_coalesce(value,fallback):
+    return fallback() if value is None else value
+
 def _evo_recover(action,fallback):
     try:return action()
     except _evo_Exception:return fallback()

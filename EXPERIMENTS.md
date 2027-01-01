@@ -171,3 +171,9 @@ The included benchmark is a first controlled test of six small complete programs
 
 - Real-token finite-menu masks over compiler-validated continuations, with optional AST/source-metadata reference gate. General incremental grammar masking and model integration remain future research.
 - Preview-only unique missing-colon syntax repair; no guessed expressions or multiple unresolved errors.
+
+## Adopted in 0.17
+
+- JavaScript-style lazy null fallback ??, right-associative and distinct from exception recovery.
+- Real-compiler checkpoints at LF line boundaries; pending suite/handler is not acceptance. No incremental AST reuse or unrestricted grammar masking yet.
+- Opt-in bounded unique-minimum multi-colon repair.

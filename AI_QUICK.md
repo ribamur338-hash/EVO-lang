@@ -1,8 +1,8 @@
-# EVO 0.16 quick guide
+# EVO 0.17 quick guide
 EVO compiles to Python 3.10+. Use trusted code only. Read AI_GUIDE.md for full semantics. No invented commands.
 - UTF-8; ASCII identifiers; # comments; 4-space indentation, colon blocks, one statement per line. No semicolons. Literals true,false,null; strings in quotes; lists [1,2], maps {"a":1}.
 - Assignment x=1, x+=2, x++, x--, xs[0]=3, m["a"]+=1. Index from 0, negative indices and slices on reads. No field/slice writes.
-- Arithmetic + - * / // % **; comparison == != < > <= >= in; and or not; no chained comparisons. a..b is half-open range. c?yes:no lazy; x!?fallback catches ordinary errors lazily, not null.
+- Arithmetic + - * / // % **; comparison == != < > <= >= in; and or not; no chained comparisons. a..b is half-open range. c?yes:no lazy; x!?fallback catches ordinary errors lazily, not null. x??y uses y only if x is null; preserves false/0/empty, errors propagate. ?? right-associative, below or above !?.
 - print a,b. for i in 5: loops 0..4; for x in xs: iterates. if/elif/else, while, break, continue, return.
 - add(a,b)=a+b (short untyped expression declaration, equivalent to fn add(a,b)=>a+b). Defaults allowed; use fn for typed/block functions.
 - fn int add(int a,int b=2)=>a+b
@@ -19,3 +19,4 @@ EVO compiles to Python 3.10+. Use trusted code only. Read AI_GUIDE.md for full s
 - validate - --profile data reads stdin; JSON ok/errors, each [line,code,message], checks parser/policy without execution or dependency resolution. --plain minimizes feedback. limit file.evo [--test] runs the Linux data profile with wall/CPU/address-space/output caps; trusted code only. Not a sandbox.
 - optimize file.evo [--json|--apply] requires tiktoken; preview AST/source-map-preserving token-reducing variants, never execute/read dependencies. Both o200k_base/cl100k_base must not increase. Review/test before --apply.
 - constrain request.json [--profile data] requires tiktoken: JSON prefix,suffixes,optional reference; validates complete suffix menu and returns real-token trie, --emitted IDs for next mask. Not unrestricted grammar decoding. syntax-fix file.evo previews one unique missing block colon, --apply writes after review.
+- stream file.evo [--profile data] checks LF-committed prefixes; pending suite/handler is not valid, final gate checks tail/policy. syntax-fix --max-edits 2|3 opt-in unique minimum colon repairs; default one, preview first.

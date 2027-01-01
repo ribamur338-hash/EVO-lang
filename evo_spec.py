@@ -4,10 +4,11 @@ import evo_policy
 
 def manifest():
     return {
-        "version":"0.16",
+        "version":"0.17",
         "grammar":"grammar.ebnf",
+        "stream":{"command":"stream","checkpoints":"committed LF-terminated lines","whole_grammar_token_mask":False,"executes":False},
         "constrained_menu":{"command":"constrain","scope":"finite validated suffixes","tokenizers":["o200k_base","cl100k_base"],"model_called":False},
-        "syntax_repair":{"command":"syntax-fix","scope":"one unique missing block colon","executes":False},
+        "syntax_repair":{"command":"syntax-fix","scope":"unique minimum missing block-colon insertions (1..3)","executes":False},
         "compact_function":"name(params)=expr (untyped expression function)",
         "optimizer":{"command":"optimize","encodings":["o200k_base","cl100k_base"],"executes":False,"criterion":"equal generated AST and source maps; neither token count increases"},
         "validation":{"command":"validate - --profile data","format":"{ok,errors:[[line,code,message]]}","executes":False},
@@ -17,7 +18,7 @@ def manifest():
                  "reserved":sorted(evo.RESERVED),"forbidden_prefixes":["__","_evo_"],
                  "indentation":"spaces","statement_separator":"newline"},
         "expressions":{"binary_binding_power":evo.OPS,
-                       "right_associative":["**","!?"],
+                       "right_associative":["**","!?","??"],
                        "comparison_nonchaining":sorted(evo.COMPARISONS),
                        "prefix_binding_power":{"not":25,"!":25,"+":55,"-":55},
                        "ternary_binding_power":5,"arrow_min_binding_power":0},

@@ -1,8 +1,37 @@
-# EVO 0.16 — coding-agent language guide
+# EVO 0.17 — coding-agent language guide
 
 ## Contract
 
 Write only the implemented syntax listed below. Use the smallest clear, correct program. Prefer native EVO aggregations when they accurately express the intended work. Run the program and test expected outputs. Proposed instructions are not accepted as language features until implemented and tested.
+
+## Null coalescing and streaming checkpoints (0.17)
+
+    default(x,y)=x??y
+    print default(null,7)
+    print default(0,7)
+
+`x??y` evaluates x once and returns it unless it is exactly null. Only then
+does it evaluate y. False, zero and empty values are returned unchanged.
+Exceptions propagate (use !? explicitly for error recovery). Right-associative;
+precedence below or, above !?, above ternary. Parenthesize for mixed cases.
+Available in the data profile and standalone compiler.
+
+    python evo.py stream file.evo --profile data
+    python evo.py syntax-fix file.evo --max-edits 3
+
+Use `evo_stream.Stream(data=True).feed(chunk)` to check LF-committed lines as
+text arrives, and `finish()` once to validate remaining text and policy. A
+checkpoint is complete (syntax valid at that boundary), pending (open
+suite/try handler), or invalid (stop, revise and restart). Pending does not
+certify earlier code or future validity. Partial physical lines are buffered;
+data policy runs at finalization only. No execution or dependencies. The
+implementation recompiles the prefix at each checkpoint, not a general
+incremental parser or token mask. 64 KiB and 256 lines maximum; LF/CRLF separators only.
+
+Syntax repair defaults to one insertion; opt into 2 or 3 with --max-edits.
+Only a unique minimum set of colon insertions that validates the entire file
+is accepted; ambiguity, budget exhaustion (512 checks), other syntax faults
+or selected-policy violations cause refusal. Review before --apply.
 
 ## Finite constrained menu and syntax repair (0.16)
 
@@ -139,7 +168,7 @@ print x>0?1:0
 
 - Numeric operators: + - * / // % **; comparison: == != < <= > >=; membership: in; logical: and or not. Use parentheses for clarity. Exponentiation is right-associative. `!` is accepted with the same precedence as logical negation, but `not` is the canonical spelling. For compound statements, `x++` and `x--` return no value.
 - `a..b` is a half-open ascending range, meaning range(a,b).
-- Ternary `condition?yes:no` evaluates only the selected branch.
+- Ternary `condition?yes:no` evaluates only the selected branch. Null fallback `x??y` evaluates y only if x is null.
 - Indexing uses zero-based Python indices; negative indices and simple slices work.
 - Maps: strings/numbers and other Python-hashable keys. Lists and maps are mutable.
 - Indexed targets support `=`, `+=`, `-=`, `*=`, `/=`, `++`, `--` on lists and maps (including nested subscripts), rooted at a variable name. For example, `m["a"][0]++`. Negative list indices work; map assignment may create a key, but augmented assignment requires an existing entry. Slice and field assignment are not supported. Use `xs.append(x)` for appending.
@@ -242,7 +271,7 @@ test conversion:
     throws int("bad")
 ```
 
-- `expression!?fallback` evaluates the left expression once; if it raises an ordinary exception, evaluate and return the fallback once. A successful null, false or zero is not an error. Fallback errors propagate; the operator catches exceptions, not null values. Precedence is below logical or and above ternary ?:, right-associative. Use it deliberately; a broad fallback can hide bugs.
+- `expression!?fallback` evaluates the left expression once; if it raises an ordinary exception, evaluate and return the fallback once. A successful null, false or zero is not an error. Fallback errors propagate; the operator catches exceptions, not null values. Precedence is below logical or and ??, above ternary ?:, right-associative. Use it deliberately; a broad fallback can hide bugs.
 - `try:` requires a single optional `catch:` or `catch name:`, followed by an optional `finally:`; at least one handler is required. All ordinary Python exceptions are caught, not process-control exceptions such as KeyboardInterrupt/SystemExit. Named catch binds the text of the exception to a normal variable. `finally` executes even if an exception or return leaves the try body. No typed catches or try-else yet.
 - `assert condition` or `assert condition,message` checks truthiness. A false condition raises an EVO assertion error with original source line; optional message is evaluated only on failure. Assertions remain enabled even with Python optimization.
 - `throws expression` succeeds when evaluation raises an ordinary exception; raises an assertion error if it returns normally. It does not check the exception type.

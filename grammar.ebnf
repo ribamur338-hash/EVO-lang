@@ -1,4 +1,4 @@
-(* EVO 0.16: source grammar, EBNF + indentation/Pratt constraints.
+(* EVO 0.17: source grammar, EBNF + indentation/Pratt constraints.
    This is a specification of the hand-written parser, not its generator.
    NEWLINE/INDENT/DEDENT are conceptual scanner tokens; blank/comment lines ignored.
    See AI_GUIDE.md and the JSON manifest from "python evo.py spec". *)
@@ -28,7 +28,7 @@ target        = name { "[" expr "]" } ;
    are recognized only at minimum binding power 0. The false branch of ?: is
    parsed at binding power 5; parenthesize an arrow in a branch. Comparisons
    cannot chain at one parse level. Prefix negation binds at 25, signs at 55.
-   Binary operators associate left except ** and !?. *)
+   Binary operators associate left except **, !? and ??. *)
 expr          = arrow | infix ;
 arrow         = ( name | "(" [ name { "," name } ] ")" ) "=>" expr ;
 infix         = prefix { binary_op prefix } [ "?" expr ":" infix ] ;
@@ -41,7 +41,7 @@ primary       = name | "it" | literal | "(" expr ")" | "[" [ expr_list ] "]"
 expr_list     = expr { "," expr } [ "," ] ;
 pair          = expr ":" expr ;
 literal       = string | number | "true" | "false" | "null" ;
-binary_op     = "!?" | "or" | "and" | "in" | "~" | "==" | "!=" | "<" | ">" | "<=" | ">="
+binary_op     = "!?" | "??" | "or" | "and" | "in" | "~" | "==" | "!=" | "<" | ">" | "<=" | ">="
               | "|" | "^" | "&" | "\" | ".." | "+" | "-" | "*" | "@" | ".*" | "/" | "//" | "%" | "**" ;
 
 (* Scanner constraints:

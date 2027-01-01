@@ -31,4 +31,5 @@ jobs:
       - run: python benchmark_optimize.py
       - run: python benchmark_crosslang.py
       - run: python benchmark_constrain.py
+      - run: python benchmark_stream.py
       - run: python -m unittest -v test_evo_constrain

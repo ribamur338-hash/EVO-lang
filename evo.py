@@ -1,4 +1,4 @@
-"""EVO 0.16 experimental: lexer, parser, Python transpiler and run/check CLI."""
+"""EVO 0.17 experimental: lexer, parser, Python transpiler and run/check CLI."""
 import argparse
 import ast
 import keyword
@@ -10,13 +10,19 @@ from pathlib import Path
 
 class EvoSyntax(Exception): pass
 
+class EvoIncomplete(EvoSyntax):
+    """A committed line ended at a parser-recognized open block."""
+    def __init__(self,line,message,kind,indent):
+        super().__init__(f"Line {line}: {message}")
+        self.line,self.kind,self.indent=line,kind,indent
+
 # Range is deliberately a separate token: 0..10 is not a float.
-TOKEN = re.compile(r'''\s+|\#.*|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\d+(?:\.(?!\.)\d+)?(?:[eE][+-]?\d+)?|[A-Za-z_][A-Za-z_0-9]*|=>|\.\*|\.\.|\+\+|--|\+=|-=|\*=|/=|==|!=|!\?|<=|>=|\*\*|//|[()\[\]{}.,:;?+*/%<>=!&|~^@\\-]''')
+TOKEN = re.compile(r'''\s+|\#.*|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\d+(?:\.(?!\.)\d+)?(?:[eE][+-]?\d+)?|[A-Za-z_][A-Za-z_0-9]*|=>|\.\*|\.\.|\+\+|--|\+=|-=|\*=|/=|==|!=|!\?|\?\?|<=|>=|\*\*|//|[()\[\]{}.,:;?+*/%<>=!&|~^@\\-]''')
 NAME = re.compile(r"[A-Za-z_][A-Za-z_0-9]*\Z")
 RESERVED = set("fn print null true false and or not if else elif for in while break continue return raise import it const try catch finally assert throws test".split())
 SET_OPS={"|":"union","&":"intersection","^":"symmetric","\\":"difference"}
 COMPARISONS = {"in","==","!=","<",">","<=",">=","~"}
-OPS = {"!?":7,"or":10,"and":20,"in":30,"~":30,"==":30,"!=":30,"<":30,">":30,"<=":30,">=":30,"|":31,"^":32,"&":33,"\\":33,"..":35,"+":40,"-":40,"*":50,"@":50,".*":50,"/":50,"//":50,"%":50,"**":60}
+OPS = {"!?":7,"??":8,"or":10,"and":20,"in":30,"~":30,"==":30,"!=":30,"<":30,">":30,"<=":30,">=":30,"|":31,"^":32,"&":33,"\\":33,"..":35,"+":40,"-":40,"*":50,"@":50,".*":50,"/":50,"//":50,"%":50,"**":60}
 
 def lex(text, lineno):
     pos=0; tokens=[]
@@ -157,8 +163,9 @@ class Expr:
                 if compared:self.err("chained comparisons are not supported; use and")
                 compared=True
             self.take()
-            rhs=self.expr(p if tok in ("**","!?") else p+1,stop)
+            rhs=self.expr(p if tok in ("**","!?","??") else p+1,stop)
             if tok=="!?":lhs=f"_evo_recover(lambda: {lhs}, lambda: {rhs})"
+            elif tok=="??":lhs=f"_evo_coalesce({lhs}, lambda: {rhs})"
             elif tok in SET_OPS:lhs=f"_evo_setop({lhs}, {rhs}, {SET_OPS[tok]!r})"
             elif tok=="~":lhs=f"_evo_regex_test({lhs}, {rhs})"
             elif tok=="@":lhs=f"_evo_matmul({lhs}, {rhs})"
@@ -258,7 +265,8 @@ class Compiler:
         self.out.append("    "*depth+line)
         self.source_lines.append(self.current_line)
     def suite(self,depth,indent):
-        if self.i>=len(self.lines) or self.lines[self.i][0]<=indent:raise EvoSyntax(f"Line {self.current_line}: expected an indented block")
+        if self.i>=len(self.lines):raise EvoIncomplete(self.current_line,"expected an indented block","suite",indent)
+        if self.lines[self.i][0]<=indent:raise EvoSyntax(f"Line {self.current_line}: expected an indented block")
         self.block(depth,self.lines[self.i][0])
     def block(self,depth,indent):
         while self.i<len(self.lines):
@@ -315,7 +323,9 @@ class Compiler:
                     _,line,clause=self.lines[self.i];self.i+=1;self.current_line=line
                     if clause!=["finally",":"]:self.bad(line,"use finally:")
                     self.emit(depth,"finally:");self.suite(depth+1,indent);handlers+=1
-                if not handlers:self.bad(n,"try requires catch or finally")
+                if not handlers:
+                    if self.i>=len(self.lines):raise EvoIncomplete(n,"try requires catch or finally","handler",indent)
+                    self.bad(n,"try requires catch or finally")
                 if self.i<len(self.lines) and self.lines[self.i][0]==indent and self.lines[self.i][2][0]=="else":
                     self.bad(self.lines[self.i][1],"try does not support else")
             elif head in ("catch","finally"):
@@ -379,7 +389,7 @@ class Compiler:
     def compile(self):
         if self.lines and self.lines[0][0]!=0:raise EvoSyntax(f"Line {self.lines[0][1]}: program must start without indentation")
         self.block(0,0)
-        header="from evo_runtime import *\nfrom evo_runtime import _evo_iter, _evo_print, _evo_raise, _evo_group, _evo_any, _evo_all, _evo_stats, _evo_freq, _evo_order, _evo_unique, _evo_find, _evo_setop, _evo_zip, _evo_flat, _evo_matmul, _evo_mul, _evo_transpose, _evo_shape, _evo_regex_test, _evo_Exception, _evo_exception_text, _evo_assert_fail, _evo_throws, _evo_recover, _evo_module_loader, _evo_typed\n"
+        header="from evo_runtime import *\nfrom evo_runtime import _evo_iter, _evo_print, _evo_raise, _evo_group, _evo_any, _evo_all, _evo_stats, _evo_freq, _evo_order, _evo_unique, _evo_find, _evo_setop, _evo_zip, _evo_flat, _evo_matmul, _evo_mul, _evo_transpose, _evo_shape, _evo_regex_test, _evo_Exception, _evo_exception_text, _evo_assert_fail, _evo_throws, _evo_recover, _evo_coalesce, _evo_module_loader, _evo_typed\n"
         source=header+"\n".join(self.out)+"\n"
         try:compile(source,"<generated EVO>","exec")
         except SyntaxError as e:
@@ -526,16 +536,20 @@ def main():
         if name=="fix":p.add_argument("--apply",action="store_true")
         if name in ("run","test"):p.add_argument("--profile",choices=("data",))
         if name=="audit":p.add_argument("--json",action="store_true")
+    p=sub.add_parser("stream",help="line-boundary compiler checkpoints; no execution")
+    p.add_argument("file",help="source path or - for stdin")
+    p.add_argument("--profile",choices=("data",))
     p=sub.add_parser("constrain",help="finite compiler-validated suffix token mask (requires tiktoken)")
     p.add_argument("request",type=Path)
     p.add_argument("--encoding",choices=("o200k_base","cl100k_base"),default="o200k_base")
     p.add_argument("--profile",choices=("data",))
     p.add_argument("--emitted",type=int,nargs="*",help="return only next allowed token IDs and terminal")
-    p=sub.add_parser("syntax-fix",help="preview a unique missing block-colon repair")
+    p=sub.add_parser("syntax-fix",help="preview unique missing block-colon repairs")
     p.add_argument("file",type=Path)
     p.add_argument("--apply",action="store_true")
     p.add_argument("--json",action="store_true")
     p.add_argument("--profile",choices=("data",))
+    p.add_argument("--max-edits",type=int,default=1,choices=(1,2,3))
     p=sub.add_parser("optimize",help="preview AST-equivalent token minimization (requires tiktoken)")
     p.add_argument("file",type=Path)
     p.add_argument("--apply",action="store_true")
@@ -564,12 +578,15 @@ def main():
         if args.command=="guide":
             print(Path(__file__).with_name("AI_QUICK.md").read_text(encoding="utf-8"),end="")
             return 0
+        if args.command=="stream":
+            from evo_stream import cli
+            return cli(args.file,args.profile=="data")
         if args.command=="constrain":
             from evo_constrain import cli
             return cli(args.request,args.encoding,args.profile=="data",args.emitted)
         if args.command=="syntax-fix":
             from evo_syntaxfix import cli
-            return cli(args.file,args.apply,args.json,args.profile=="data")
+            return cli(args.file,args.apply,args.json,args.profile=="data",args.max_edits)
         if args.command=="optimize":
             from evo_optimize import cli
             return cli(args.file,args.apply,args.json,args.max_checks)

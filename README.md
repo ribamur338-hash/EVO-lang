@@ -1,6 +1,6 @@
 # EVO — experimental AI-first programming language
 
-**Milestone 0.16 (finite token masks and syntax repair).**
+**Milestone 0.17 (null coalescing, line checkpoints and bounded multi-repair).**
 
 EVO is designed to minimize end-to-end software development time for language models, not merely source length. The language changes in response to token counts, executable correctness, generation reliability and runtime measurements.
 
@@ -21,6 +21,13 @@ Extract this archive, then open a terminal in its root:
 The last command needs `tiktoken` (install using `python -m pip install tiktoken`). It creates `evo_full_program_results.json`. Without it, `python benchmark.py` measures characters, output equality and local runtime instead.
 
 **Trust boundary:** EVO executes transpiled Python in the current process or as a standalone Python file. It is not a secure sandbox. Run only trusted source code. Generated programs have ordinary user-level filesystem privileges.
+
+## Changes in 0.17
+
+- New JavaScript-inspired `x??fallback`: evaluates x once, returns it unless exactly null; evaluates fallback only if null. Preserves false, zero, empty strings/collections, and propagates errors. Right-associative, below or and above !? (which still handles exceptions, not null). Works with data profile and standalone compilation.
+- `python evo.py stream file.evo --profile data` reports compiler checkpoints at LF/CRLF-terminated line boundaries, then final validation. Python API `evo_stream.Stream.feed(chunk)` returns events; `finish()` checks the remaining tail and optional policy. `pending` recognizes an open suite or missing try handler; it is not acceptance. Early syntax failure ends the stream. 64 KiB / 256-line cap. Recompiles committed prefixes; no execution, dependency reads, unrestricted grammar masking or incremental AST reuse.
+- `syntax-fix file.evo --max-edits 2|3` opt-in searches for a unique minimum set of missing colon insertions (at most 512 candidate checks); refuses ambiguous, budget-exhausted or invalid proposals. Default still one edit, preview only unless --apply.
+- `benchmark_stream.py`: three equivalent null-default function snippets on a shared JSON domain, 27/27 tokens EVO 0.17, 45/45 previous EVO syntax, 58/58 Python and 29/29 JavaScript. All four passed 17 cases each locally (Node needed for JS). Previous syntax uses current compatible runtime; repeated lookup only for plain maps in the test. Eight streaming cases and six multi-repair cases verified. No provider-token or model correctness claim.
 
 ## Changes in 0.16
 
