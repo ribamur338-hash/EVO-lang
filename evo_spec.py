@@ -4,7 +4,7 @@ import evo_policy
 
 def manifest():
     return {
-        "version":"0.19",
+        "version":"0.20",
         "grammar":"grammar.ebnf",
         "trial_ledger":{"module":"evo_bench.trials","executes":False,"model_called":False},
         "benchmark":{"module":"evo_bench.runner","split":"public_development","tasks":100,"independent":False},

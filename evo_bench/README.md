@@ -136,3 +136,9 @@ The report counts all assigned trials, distinguishes pending from final
 failure, and returns complete usage totals only when every trial is terminal
 and all recorded attempts have the requested metric. Over-budget output
 is flagged but not prevented. Synthetic results are not model evidence.
+
+## 0.20 integration pilot
+
+The corpus remains dev-0.19. See MODEL_PILOT.md for the one-request model
+adapter and isolation/README.md for the experimental external evaluator.
+No actual model or container runtime was available in development.

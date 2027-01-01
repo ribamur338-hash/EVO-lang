@@ -1,6 +1,6 @@
 # EVO — experimental AI-first programming language
 
-**Milestone 0.19 (algorithm utilities and offline trial ledger).**
+**Milestone 0.20 (experimental external evaluator and model pilot).**
 
 EVO is designed to minimize end-to-end software development time for language models, not merely source length. The language changes in response to token counts, executable correctness, generation reliability and runtime measurements.
 
@@ -21,6 +21,12 @@ Extract this archive, then open a terminal in its root:
 The last command needs `tiktoken` (install using `python -m pip install tiktoken`). It creates `evo_full_program_results.json`. Without it, `python benchmark.py` measures characters, output equality and local runtime instead.
 
 **Trust boundary:** EVO executes transpiled Python in the current process or as a standalone Python file. It is not a secure sandbox. Run only trusted source code. Generated programs have ordinary user-level filesystem privileges.
+
+## Changes in 0.20
+
+- Experimental rootless Podman evaluator, immutable locally built image ID, per-case process/output caps, no local fallback. Requires a reviewed, dedicated Linux evaluator with cgroup v2, seccomp and no host secrets. No container runtime was available in development: actual isolation has not been validated. See `evo_bench/isolation/README.md`.
+- OpenAI Responses first-attempt adapter, offline request preview, explicitly authorized single live request, receipt, strict candidate extraction, external-grade identity checks and ledger import. No real API call occurred; no credentials were present. See `evo_bench/MODEL_PILOT.md`.
+- No language syntax, runtime algorithms or public corpus changes. The 0.19 source-token benchmark remains the baseline. This is infrastructure work, not new measured model savings.
 
 ## Changes in 0.19
 

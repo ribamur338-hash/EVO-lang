@@ -43,3 +43,8 @@ sequence, but does not independently verify scores, provider usage, API
 budgets or execution isolation. Private evaluator integration remains future
 work. Preserve raw provider receipts and evaluator evidence separately with
 appropriate privacy controls.
+
+0.20 supplies an experimental rootless-Podman external evaluator and a first-attempt
+OpenAI Responses adapter. Both still require real infrastructure validation.
+Do not execute untrusted model candidates before the external security review;
+see isolation/README.md and MODEL_PILOT.md.
