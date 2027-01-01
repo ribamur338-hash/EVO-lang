@@ -148,3 +148,9 @@ No actual model or container runtime was available in development.
 See CAMPAIGNS.md for local Ollama/remote OpenAI paired trials, resumable
 repair and matched reports. Synthetic tests only; actual provider runs and
 external isolation validation remain pending.
+
+## 0.22 generation context
+
+See CONTEXT.md for opt-in compact/adaptive/full guide styles, token
+measurements and matched same-model guide comparison. The quick guide
+remains default. No model accuracy claim.

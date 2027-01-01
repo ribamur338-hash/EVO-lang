@@ -1,6 +1,6 @@
 # EVO — experimental AI-first programming language
 
-**Milestone 0.21 (resumable model and repair campaigns).**
+**Milestone 0.22 (compact and category-adaptive generation context).**
 
 EVO is designed to minimize end-to-end software development time for language models, not merely source length. The language changes in response to token counts, executable correctness, generation reliability and runtime measurements.
 
@@ -21,6 +21,12 @@ Extract this archive, then open a terminal in its root:
 The last command needs `tiktoken` (install using `python -m pip install tiktoken`). It creates `evo_full_program_results.json`. Without it, `python benchmark.py` measures characters, output equality and local runtime instead.
 
 **Trust boundary:** EVO executes transpiled Python in the current process or as a standalone Python file. It is not a secure sandbox. Run only trusted source code. Generated programs have ordinary user-level filesystem privileges.
+
+## Changes in 0.22
+
+- New compact source-generation reference and deterministic category-adaptive guide, both opt-in; quick remains default. Same task/case/reference hashes and no syntax changes.
+- Actual o200k_base prompt-text counts across 100 tasks: quick 141258, compact 95358, adaptive 74283 (-47.4% vs quick). Python without a teaching guide is 7252; source length alone is not total AI cost.
+- Frozen guide styles in trial plans, separate matched same-model guide comparison, tests of prompt/plan identity and selected executable examples. No actual model accuracy or provider token measurements yet. See `evo_bench/CONTEXT.md`.
 
 ## Changes in 0.21
 

@@ -35,4 +35,5 @@ jobs:
       - run: python -m evo_bench.runner verify --tokens --out evo_bench_results.json
       - run: python -m evo_bench.compare --out evo_bench_compare_results.json
       - run: python -m evo_bench.runner verify-starters
-      - run: python -m unittest -v test_evo_constrain
+      - run: python -m unittest -v test_evo_constrain test_evo_022
+      - run: python -m evo_bench.context --out evo_prompt_context_results.json

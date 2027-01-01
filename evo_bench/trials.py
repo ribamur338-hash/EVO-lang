@@ -15,7 +15,7 @@ def canonical(value):
 def digest(value):return hashlib.sha256(canonical(value)).hexdigest()
 
 def make_plan(manifest,tasks,*,provider,model,languages=("evo","python"),repeats=3,seed=17,max_attempts=3,
-              max_output_tokens=4096,settings=None,kind="synthetic",task_ids=None):
+              max_output_tokens=4096,settings=None,kind="synthetic",task_ids=None,guide_style="quick"):
     if not isinstance(provider,str) or not provider.strip() or not isinstance(model,str) or not model.strip():raise ValueError("provider and model must be nonempty")
     if len(set(languages))!=len(languages) or not languages or set(languages)-{"evo","python"}:raise ValueError("Full trial ledger supports EVO and Python")
     if type(max_attempts) is not int or not 1<=max_attempts<=10:raise ValueError("max_attempts must be 1..10")
@@ -24,10 +24,12 @@ def make_plan(manifest,tasks,*,provider,model,languages=("evo","python"),repeats
     if settings is not None and type(settings) is not dict:raise ValueError("settings must be an object")
     if task_ids is None:task_ids=list(tasks)
     if not task_ids or len(set(task_ids))!=len(task_ids) or set(task_ids)-set(tasks):raise ValueError("Invalid task selection")
+    from evo_bench.context import STYLES
+    if guide_style not in STYLES:raise ValueError("Unknown guide style")
     prompts={}
     for id in task_ids:
         for language in languages:
-            text=render_prompt(tasks[id],language,guide=language=="evo")
+            text=render_prompt(tasks[id],language,guide=guide_style if language=="evo" else False)
             prompts[id+"/"+language]={"text":text,"sha256":hashlib.sha256(text.encode("utf-8")).hexdigest()}
     trials=[]
     for i,row in enumerate(schedule(task_ids,languages,repeats,seed),1):
@@ -35,7 +37,7 @@ def make_plan(manifest,tasks,*,provider,model,languages=("evo","python"),repeats
         trials.append({"id":f"T{i:04d}",**row,"prompt_key":key,"prompt_sha256":prompts[key]["sha256"]})
     plan={"schema":1,"kind":kind,"corpus":manifest["version"],"corpus_sha256":manifest["sha256"],
           "provider":provider,"model":model,"settings":settings or {},"seed":seed,"repeats":repeats,
-          "max_attempts":max_attempts,"max_output_tokens":max_output_tokens,"prompts":prompts,"trials":trials}
+          "max_attempts":max_attempts,"max_output_tokens":max_output_tokens,"guide_style":guide_style,"prompts":prompts,"trials":trials}
     return {**plan,"plan_id":digest(plan)}
 
 def validate_plan(plan):
@@ -126,7 +128,7 @@ def main():
     p.add_argument("--seed",type=int,default=17);p.add_argument("--repeats",type=int,default=3)
     p.add_argument("--max-attempts",type=int,default=3);p.add_argument("--max-output-tokens",type=int,default=4096)
     p.add_argument("--kind",choices=("synthetic","model"),default="synthetic")
-    p.add_argument("--settings",type=Path);p.add_argument("--out",type=Path,required=True)
+    p.add_argument("--guide-style",choices=("quick","compact","adaptive","full"),default="quick");p.add_argument("--settings",type=Path);p.add_argument("--out",type=Path,required=True)
     p=sub.add_parser("prompt");p.add_argument("plan",type=Path);p.add_argument("trial_id")
     p=sub.add_parser("summarize");p.add_argument("plan",type=Path);p.add_argument("records",type=Path);p.add_argument("--out",type=Path)
     try:
@@ -136,7 +138,7 @@ def main():
             settings=json.loads(read_text(ns.settings)) if ns.settings else None
             plan=make_plan(manifest,tasks,provider=ns.provider,model=ns.model,languages=ns.language or ("evo","python"),
                            repeats=ns.repeats,seed=ns.seed,max_attempts=ns.max_attempts,max_output_tokens=ns.max_output_tokens,
-                           settings=settings,kind=ns.kind,task_ids=ns.task)
+                           settings=settings,kind=ns.kind,task_ids=ns.task,guide_style=ns.guide_style)
             ns.out.write_text(json.dumps(plan,ensure_ascii=False,indent=2)+"\n")
             print(json.dumps({"plan_id":plan["plan_id"],"trials":len(plan["trials"]),"kind":plan["kind"]}))
         elif ns.command=="prompt":

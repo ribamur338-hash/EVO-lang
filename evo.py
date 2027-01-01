@@ -1,4 +1,4 @@
-"""EVO 0.21 experimental: lexer, parser, Python transpiler and run/check CLI."""
+"""EVO 0.22 experimental: lexer, parser, Python transpiler and run/check CLI."""
 import argparse
 import ast
 import keyword
@@ -568,7 +568,7 @@ def main():
     p.add_argument("--output",type=int,default=65536)
     p.add_argument("--json",action="store_true")
     sub.add_parser("spec",help="emit machine-readable grammar metadata")
-    sub.add_parser("guide",help="print compact agent guide")
+    g=sub.add_parser("guide",help="print agent guide");g.add_argument("--style",choices=("quick","compact","full"),default="quick")
     args=parser.parse_args()
     try:
         if args.command=="spec":
@@ -576,7 +576,7 @@ def main():
             print(_cli_json.dumps(manifest(),separators=(",",":")))
             return 0
         if args.command=="guide":
-            print(Path(__file__).with_name("AI_QUICK.md").read_text(encoding="utf-8"),end="")
+            print(Path(__file__).with_name({"quick":"AI_QUICK.md","compact":"AI_COMPACT.md","full":"AI_GUIDE.md"}[args.style]).read_text(encoding="utf-8"),end="")
             return 0
         if args.command=="stream":
             from evo_stream import cli

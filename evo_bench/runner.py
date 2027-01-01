@@ -65,7 +65,9 @@ def render_prompt(task,language,*,guide=False):
     prompt=f"Language: {language}. Implement solve(x) in main{ext}. Input and return values are JSON-compatible. Do not print or perform file I/O except required module imports. Return only a JSON object mapping these filenames to source strings: {', '.join(names)}. No Markdown fences.\nTask: {task['prompt']}"
     if task["mode"]=="project" and language=="javascript":prompt+=" Use CommonJS require/module.exports for helper.work."
     if task["mode"]=="repair":prompt+="\nRepair this starter:\n"+json.dumps(task["starter"][language],ensure_ascii=False)
-    if guide and language=="evo":prompt+="\nLanguage reference:\n"+(ROOT/"AI_QUICK.md").read_text()
+    if guide and language=="evo":
+        from evo_bench.context import guide as load_guide
+        prompt+="\nLanguage reference:\n"+load_guide("quick" if guide is True else guide,task["category"])
     return prompt+"\n"
 
 def command(language,name):
@@ -158,7 +160,7 @@ def main():
     sub=parser.add_subparsers(dest="command",required=True)
     sub.add_parser("manifest")
     p=sub.add_parser("verify-starters");p.add_argument("--out",type=Path)
-    p=sub.add_parser("prompt");p.add_argument("task");p.add_argument("language",choices=LANGS);p.add_argument("--guide",action="store_true")
+    p=sub.add_parser("prompt");p.add_argument("task");p.add_argument("language",choices=LANGS);p.add_argument("--guide",action="store_true");p.add_argument("--guide-style",choices=("quick","compact","adaptive","full"))
     p=sub.add_parser("verify");p.add_argument("--task");p.add_argument("--language",choices=("evo","python"));p.add_argument("--tokens",action="store_true");p.add_argument("--out",type=Path)
     p=sub.add_parser("run");p.add_argument("task");p.add_argument("language",choices=LANGS);p.add_argument("directory",type=Path);p.add_argument("--trusted-local",action="store_true");p.add_argument("--tokens",action="store_true")
     p=sub.add_parser("schedule");p.add_argument("--seed",type=int,default=17);p.add_argument("--repeats",type=int,default=3);p.add_argument("--language",choices=LANGS,action="append")
@@ -173,7 +175,7 @@ def main():
                 print(json.dumps({k:result[k] for k in ("caught","total")}))
                 return int(result["caught"]!=result["total"])
         elif ns.command=="prompt":
-            print(render_prompt(tasks[ns.task],ns.language,guide=ns.guide),end="");return 0
+            print(render_prompt(tasks[ns.task],ns.language,guide=ns.guide_style or ns.guide),end="");return 0
         elif ns.command=="schedule":
             languages=ns.language or ["evo","python"]
             if len(set(languages))!=len(languages):raise ValueError("Duplicate language")
