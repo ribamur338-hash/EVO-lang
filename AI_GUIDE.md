@@ -1,4 +1,4 @@
-# EVO 0.32 — coding-agent language guide
+# EVO 0.33 — coding-agent language guide
 
 ## Contract
 

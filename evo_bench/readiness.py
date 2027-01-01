@@ -21,7 +21,7 @@ FILES=(
     "evo_stream.py","evo_syntaxfix.py","evo_validate.py","evo_feedback.py",
     "evo_bench/isolated.py","evo_bench/isolation_probe.py",
     "evo_bench/isolation/Containerfile","evo_bench/isolation/worker.py",
-    "evo_bench/readiness.py",
+    "evo_bench/readiness.py","evo_bench/heldout.py","evo_bench/runner.py","evo_bench/trials.py",
 )
 SMOKE_CHECKS=frozenset(("nonroot","readonly","no_key","no_interfaces","no_caps",
     "no_new_privs","seccomp","evo_correct","python_correct","wrong_answer","output_cap","wall_cap"))

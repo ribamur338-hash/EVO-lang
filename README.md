@@ -1,6 +1,6 @@
 # EVO — experimental AI-first programming language
 
-**Milestone 0.32 (evaluator readiness gate and exact streaming reductions).**
+**Milestone 0.33 (balanced exact arithmetic and private held-out intake).**
 
 EVO is designed to minimize end-to-end software development time for language models, not merely source length. The language changes in response to token counts, executable correctness, generation reliability and runtime measurements.
 
@@ -21,6 +21,22 @@ Extract this archive, then open a terminal in its root:
 The last command needs `tiktoken` (install using `python -m pip install tiktoken`). It creates `evo_full_program_results.json`. Without it, `python benchmark.py` measures characters, output equality and local runtime instead.
 
 **Trust boundary:** EVO executes transpiled Python in the current process or as a standalone Python file. It is not a secure sandbox. Run only trusted source code. Generated programs have ordinary user-level filesystem privileges.
+
+## Changes in 0.33
+
+- Integer-first statistics validation eliminates redundant type checks without
+  changing exact results, iteration order or public syntax. Exact products
+  multiply small blocks and merge them in a binary carry tree, using dyadic
+  factors for floats and rounding only once. Products may trade memory for
+  speed. Binary, octal and hexadecimal conversion use native formatting.
+- Separate executable shared-domain comparison of three numeric operations in
+  EVO, Python, JavaScript and C++17: see `evo_bench/NUMERIC_033.md`. The public
+  100-task corpus and reference source tokens remain unchanged.
+- Evaluator-side intake of caller-supplied private function tasks and cases,
+  hash freeze, prompt-only export, and optional held-out grading through the
+  existing fail-closed external CLI. No automatic held-out campaign, no real
+  model calls, no independent attestation or verified external isolation.
+  See `evo_bench/HELDOUT_033.md`.
 
 ## Changes in 0.32
 

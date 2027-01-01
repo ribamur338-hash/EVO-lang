@@ -108,17 +108,19 @@ def _evo_stats(values):
     count=0;total=0;shift=0
     low=high=None
     has_float=False
+    kind_of=_evo_builtins.type
+    integer,real=_evo_builtins.int,_evo_builtins.float
     for value in values:
-        kind=_evo_builtins.type(value)
-        if kind not in (_evo_builtins.int,_evo_builtins.float) or (kind is _evo_builtins.float and not _evo_isfinite(value)):
-            raise EvoError("stats requires finite numbers, not booleans or other values")
-        if kind is _evo_builtins.float:
+        kind=kind_of(value)
+        if kind is integer:
+            total+=value<<shift if shift else value
+        elif kind is real and _evo_isfinite(value):
             has_float=True
             n,k=_evo_dyadic(value)
             if k>shift:total<<=k-shift;shift=k
             total+=n<<(shift-k)
         else:
-            total+=value<<shift if shift else value
+            raise EvoError("stats requires finite numbers, not booleans or other values")
         if count==0:
             low=high=value
         else:
@@ -590,6 +592,10 @@ def primes(n):
 def base(value,radix):
     _evo_int_args("base",value,radix)
     if not 2<=radix<=36:raise EvoError("base radix must be in [2,36]")
+    # Python's native binary/octal/hex conversion is linear in bit length.
+    if radix==2:return _evo_builtins.format(value,"b")
+    if radix==8:return _evo_builtins.format(value,"o")
+    if radix==16:return _evo_builtins.format(value,"x")
     if value==0:return "0"
     digits="0123456789abcdefghijklmnopqrstuvwxyz"
     negative=value<0
@@ -695,11 +701,46 @@ def digits(n,radix=10):
     return out
 
 def prod(values):
-    total=1
+    # Multiply bounded batches, then merge like a binary carry tree.
+    # This avoids repeatedly multiplying a huge integer by one small factor.
+    # Binary floats supply exact dyadic factors, with one final rounding.
+    batch=1;shift=0;has_float=False;zero=False
+    blocks=[];used=0
+    kind_of=_evo_builtins.type
+    integer,real=_evo_builtins.int,_evo_builtins.float
     for value in values:
-        kind=_evo_number(value)
-        total*=value if kind is _evo_builtins.int else _evo_fraction(value)
-    return _evo_round_number(total)
+        kind=kind_of(value)
+        if kind is real and _evo_isfinite(value):
+            has_float=True
+            if zero:continue
+            n,k=_evo_dyadic(value)
+            shift+=k
+        elif kind is integer:
+            if zero:continue
+            n=value
+        else:
+            raise EvoError("array operations require finite numeric scalars, not booleans")
+        if not n:
+            zero=True;blocks.clear();batch=1;shift=0
+            continue
+        batch*=n
+        used+=1
+        if used==64:
+            i=0
+            while i<_evo_builtins.len(blocks) and blocks[i] is not None:
+                batch*=blocks[i];blocks[i]=None;i+=1
+            # Cancel available powers of two before storing a block.
+            if shift and not batch&1:
+                k=_evo_builtins.min(shift,(batch&-batch).bit_length()-1)
+                batch>>=k;shift-=k
+            if i==_evo_builtins.len(blocks):blocks.append(batch)
+            else:blocks[i]=batch
+            batch=1;used=0
+    if zero:return 0.0 if has_float else 0
+    for block in blocks:
+        if block is not None:batch*=block
+    if not has_float:return batch
+    return _evo_builtins.float(_evo_fraction(batch,1<<shift)) if shift else _evo_builtins.float(batch)
 
 def scanmax(values,initial,fn):
     if not _evo_builtins.callable(fn):raise EvoError("scanmax requires a callable")

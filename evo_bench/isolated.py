@@ -163,6 +163,7 @@ def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument("task");p.add_argument("language",choices=("evo","python"));p.add_argument("candidate",type=Path)
     p.add_argument("--image",required=True);p.add_argument("--reviewed-isolation",action="store_true");p.add_argument("--smoke-report",type=Path,required=True);p.add_argument("--review-report",type=Path,required=True);p.add_argument("--out",type=Path,required=True)
+    p.add_argument("--heldout",type=Path,help="Evaluator-owned frozen private directory; keep grades private")
     a=p.parse_args()
     try:
         if not a.reviewed_isolation:raise IsolationError("Evaluator must review external isolation before using it")
@@ -171,15 +172,23 @@ def main():
         smoke,review=read_report(a.smoke_report),read_report(a.review_report)
         evidence=assess(a.image,smoke,review)
         if not evidence["ready_for_reviewed_pilot"]:raise IsolationError("Readiness evidence missing or invalid; refusing candidate execution")
-        _,tasks,cases,_=load_suite()
+        if a.heldout:
+            from evo_bench.heldout import load
+            _,tasks,cases=load(a.heldout)
+        else:_,tasks,cases,_=load_suite()
         with a.candidate.open("rb") as f:raw=f.read(MAX_REQUEST+1)
         if len(raw)>MAX_REQUEST:raise ValueError("Candidate JSON exceeds 1 MiB")
         result=evaluate(tasks[a.task],cases[a.task],a.language,strict_json(raw),a.image)
+        if a.heldout:result["split"]="private_heldout_caller_supplied_not_independently_verified"
         result["readiness"]={"policy_sha256":evidence["policy_sha256"],"smoke_sha256":digest(smoke),"review_sha256":digest(review)}
-        with a.out.open("x") as f:json.dump(result,f,indent=2)
+        if a.heldout:
+            fd=os.open(a.out,os.O_WRONLY|os.O_CREAT|os.O_EXCL,0o600)
+            with os.fdopen(fd,"w",encoding="utf-8") as f:json.dump(result,f,indent=2)
+        else:
+            with a.out.open("x") as f:json.dump(result,f,indent=2)
         print(json.dumps({k:result[k] for k in ("passed","total")}))
         return int(result["passed"]!=result["total"])
-    except (IsolationError,ValueError,KeyError,OSError) as exc:
-        print(f"EVO isolated: {exc}",file=sys.stderr);return 2
+    except (IsolationError,ValueError,KeyError,OSError,TypeError,RecursionError) as exc:
+        print("EVO isolated: private evaluation refused" if a.heldout else f"EVO isolated: {exc}",file=sys.stderr);return 2
 
 if __name__=="__main__":sys.exit(main())
