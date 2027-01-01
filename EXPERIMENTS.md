@@ -177,3 +177,7 @@ The included benchmark is a first controlled test of six small complete programs
 - JavaScript-style lazy null fallback ??, right-associative and distinct from exception recovery.
 - Real-compiler checkpoints at LF line boundaries; pending suite/handler is not acceptance. No incremental AST reuse or unrestricted grammar masking yet.
 - Opt-in bounded unique-minimum multi-colon repair.
+
+## Adopted in 0.18
+
+- EVO-Bench frozen public development corpus, separated generation prompts, explicit expected JSON, EVO/Python references and deterministic hash manifest. Independent held-out tasks, externally isolated execution and real model-provider trials remain future milestones.

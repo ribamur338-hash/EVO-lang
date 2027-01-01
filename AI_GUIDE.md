@@ -1,8 +1,20 @@
-# EVO 0.17 — coding-agent language guide
+# EVO 0.18 — coding-agent language guide
 
 ## Contract
 
 Write only the implemented syntax listed below. Use the smallest clear, correct program. Prefer native EVO aggregations when they accurately express the intended work. Run the program and test expected outputs. Proposed instructions are not accepted as language features until implemented and tested.
+
+## Public development benchmark (0.18)
+
+Run `python -m evo_bench.runner manifest` to inspect the frozen development
+corpus and `python -m evo_bench.runner prompt positive_sum evo --guide` to see
+a problem statement without reference tests or solutions. The public cases
+and references are separate files. The development set is authored alongside
+EVO; it is not an independent/held-out evaluation. See evo_bench/README.md.
+
+String substring counts are not the implicit-item `.count(predicate)`.
+For a nonempty literal needle, use `text.split(needle).len-1` for the
+nonoverlapping count, including zero matches.
 
 ## Null coalescing and streaming checkpoints (0.17)
 

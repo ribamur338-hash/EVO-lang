@@ -1,6 +1,6 @@
 # EVO — experimental AI-first programming language
 
-**Milestone 0.17 (null coalescing, line checkpoints and bounded multi-repair).**
+**Milestone 0.18 (EVO-Bench public development corpus).**
 
 EVO is designed to minimize end-to-end software development time for language models, not merely source length. The language changes in response to token counts, executable correctness, generation reliability and runtime measurements.
 
@@ -21,6 +21,13 @@ Extract this archive, then open a terminal in its root:
 The last command needs `tiktoken` (install using `python -m pip install tiktoken`). It creates `evo_full_program_results.json`. Without it, `python benchmark.py` measures characters, output equality and local runtime instead.
 
 **Trust boundary:** EVO executes transpiled Python in the current process or as a standalone Python file. It is not a secure sandbox. Run only trusted source code. Generated programs have ordinary user-level filesystem privileges.
+
+## Changes in 0.18
+
+- New `evo_bench/` public development corpus, 100 distinct authored task prompts and 300 explicit JSON cases (25 data, 20 algorithms, 15 math, 15 text/JSON, 15 two-file projects, 10 repairs). Each task has EVO and Python references, separated from generation prompts and hashed in a deterministic manifest.
+- `python -m evo_bench.runner verify --tokens --out evo_bench_results.json` verifies trusted authored references in fresh processes. `verify-starters` checks that the 20 known-broken repair starters are detected. `prompt` returns the task and selected starter only; `schedule` creates a seeded trial order. No model calls or external sandbox. `run` requires explicit --trusted-local; never use that local runner for untrusted AI output.
+- Initial authored references pass 300/300 cases in each language; 20/20 broken starters detected. Source-token totals 1821/1812 EVO, 2071/2068 Python (o200k_base/cl100k_base). Algorithms alone are longer in EVO on these sources; see category results in EVO-Bench README.
+- All public fixtures and references are available for inspection; they are not independent or hidden. An external held-out collection and actual model trials remain pending. See `evo_bench/PROTOCOL.md`. This milestone changes no runtime syntax.
 
 ## Changes in 0.17
 

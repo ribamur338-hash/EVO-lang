@@ -4,8 +4,9 @@ import evo_policy
 
 def manifest():
     return {
-        "version":"0.17",
+        "version":"0.18",
         "grammar":"grammar.ebnf",
+        "benchmark":{"module":"evo_bench.runner","split":"public_development","tasks":100,"independent":False},
         "stream":{"command":"stream","checkpoints":"committed LF-terminated lines","whole_grammar_token_mask":False,"executes":False},
         "constrained_menu":{"command":"constrain","scope":"finite validated suffixes","tokenizers":["o200k_base","cl100k_base"],"model_called":False},
         "syntax_repair":{"command":"syntax-fix","scope":"unique minimum missing block-colon insertions (1..3)","executes":False},
