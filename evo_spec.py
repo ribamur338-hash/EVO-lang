@@ -4,8 +4,10 @@ import evo_policy
 
 def manifest():
     return {
-        "version":"0.15",
+        "version":"0.16",
         "grammar":"grammar.ebnf",
+        "constrained_menu":{"command":"constrain","scope":"finite validated suffixes","tokenizers":["o200k_base","cl100k_base"],"model_called":False},
+        "syntax_repair":{"command":"syntax-fix","scope":"one unique missing block colon","executes":False},
         "compact_function":"name(params)=expr (untyped expression function)",
         "optimizer":{"command":"optimize","encodings":["o200k_base","cl100k_base"],"executes":False,"criterion":"equal generated AST and source maps; neither token count increases"},
         "validation":{"command":"validate - --profile data","format":"{ok,errors:[[line,code,message]]}","executes":False},

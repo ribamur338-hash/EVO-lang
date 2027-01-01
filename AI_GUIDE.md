@@ -1,8 +1,44 @@
-# EVO 0.15 — coding-agent language guide
+# EVO 0.16 — coding-agent language guide
 
 ## Contract
 
 Write only the implemented syntax listed below. Use the smallest clear, correct program. Prefer native EVO aggregations when they accurately express the intended work. Run the program and test expected outputs. Proposed instructions are not accepted as language features until implemented and tested.
+
+## Finite constrained menu and syntax repair (0.16)
+
+Create a JSON request such as:
+
+    {"prefix":"solve(xs)=","suffixes":["xs.sum","sum(xs)","xs.len","xs.sum("],"reference":"solve(xs)=xs.sum"}
+
+    python evo.py constrain request.json --profile data
+    python evo.py constrain request.json --profile data --emitted
+
+Requires optional tiktoken. The compiler checks prefix+suffix, without running
+the code or loading dependencies. Optional reference requires equal generated
+AST, source lines, imports, exports and tests; without it valid suffixes may
+represent different behavior. The optional profile rejects data-policy
+violations. C101 reference mismatch, C102 duplicate suffix.
+The report includes accepted (sorted by emitted suffix token count, then whole
+source token count), rejected and nodes. Node zero is the root; a node is
+[terminal candidate index or null, {token ID: child node index}]. A client
+can use evo_constrain.mask(report, emitted_ids) to get allowed IDs and a
+terminal index. Stop only when terminal is not null (index 0 is valid).
+An invalid path has no permitted IDs and no terminal. Use the exact named
+tokenizer and decode suffix bytes separately from the fixed prefix; suffix
+token count may differ from whole-source token count due to BPE boundaries.
+An empty suffix is allowed only if the prefix itself passes validation.
+No live model or unrestricted grammar-constrained decoder is implemented:
+only the finite supplied suffix menu is constrained. Test before using any
+candidate; policy and syntax are not a security or correctness proof.
+
+    python evo.py syntax-fix file.evo --profile data
+    python evo.py syntax-fix file.evo --apply
+
+Preview one unique missing colon on a recognized block header with an
+existing indented body. The complete candidate must pass validation. Refuses
+multiple unresolved errors, already-valid input, ambiguous insertions, and
+policy violations when the profile is selected. Does not read dependencies
+or run source; --apply explicitly writes only the entry file. Test after review.
 
 ## Compact functions and token optimizer (0.15)
 

@@ -1,4 +1,4 @@
-"""EVO 0.15 experimental: lexer, parser, Python transpiler and run/check CLI."""
+"""EVO 0.16 experimental: lexer, parser, Python transpiler and run/check CLI."""
 import argparse
 import ast
 import keyword
@@ -526,6 +526,16 @@ def main():
         if name=="fix":p.add_argument("--apply",action="store_true")
         if name in ("run","test"):p.add_argument("--profile",choices=("data",))
         if name=="audit":p.add_argument("--json",action="store_true")
+    p=sub.add_parser("constrain",help="finite compiler-validated suffix token mask (requires tiktoken)")
+    p.add_argument("request",type=Path)
+    p.add_argument("--encoding",choices=("o200k_base","cl100k_base"),default="o200k_base")
+    p.add_argument("--profile",choices=("data",))
+    p.add_argument("--emitted",type=int,nargs="*",help="return only next allowed token IDs and terminal")
+    p=sub.add_parser("syntax-fix",help="preview a unique missing block-colon repair")
+    p.add_argument("file",type=Path)
+    p.add_argument("--apply",action="store_true")
+    p.add_argument("--json",action="store_true")
+    p.add_argument("--profile",choices=("data",))
     p=sub.add_parser("optimize",help="preview AST-equivalent token minimization (requires tiktoken)")
     p.add_argument("file",type=Path)
     p.add_argument("--apply",action="store_true")
@@ -554,6 +564,12 @@ def main():
         if args.command=="guide":
             print(Path(__file__).with_name("AI_QUICK.md").read_text(encoding="utf-8"),end="")
             return 0
+        if args.command=="constrain":
+            from evo_constrain import cli
+            return cli(args.request,args.encoding,args.profile=="data",args.emitted)
+        if args.command=="syntax-fix":
+            from evo_syntaxfix import cli
+            return cli(args.file,args.apply,args.json,args.profile=="data")
         if args.command=="optimize":
             from evo_optimize import cli
             return cli(args.file,args.apply,args.json,args.max_checks)

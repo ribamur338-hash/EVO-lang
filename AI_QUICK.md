@@ -1,4 +1,4 @@
-# EVO 0.15 quick guide
+# EVO 0.16 quick guide
 EVO compiles to Python 3.10+. Use trusted code only. Read AI_GUIDE.md for full semantics. No invented commands.
 - UTF-8; ASCII identifiers; # comments; 4-space indentation, colon blocks, one statement per line. No semicolons. Literals true,false,null; strings in quotes; lists [1,2], maps {"a":1}.
 - Assignment x=1, x+=2, x++, x--, xs[0]=3, m["a"]+=1. Index from 0, negative indices and slices on reads. No field/slice writes.
@@ -18,3 +18,4 @@ EVO compiles to Python 3.10+. Use trusted code only. Read AI_GUIDE.md for full s
 - python evo.py spec: JSON lexer/precedence/type/policy metadata; grammar.ebnf approximates syntax; compiler is authority. Test outputs and record source, context, feedback and actual model usage separately.
 - validate - --profile data reads stdin; JSON ok/errors, each [line,code,message], checks parser/policy without execution or dependency resolution. --plain minimizes feedback. limit file.evo [--test] runs the Linux data profile with wall/CPU/address-space/output caps; trusted code only. Not a sandbox.
 - optimize file.evo [--json|--apply] requires tiktoken; preview AST/source-map-preserving token-reducing variants, never execute/read dependencies. Both o200k_base/cl100k_base must not increase. Review/test before --apply.
+- constrain request.json [--profile data] requires tiktoken: JSON prefix,suffixes,optional reference; validates complete suffix menu and returns real-token trie, --emitted IDs for next mask. Not unrestricted grammar decoding. syntax-fix file.evo previews one unique missing block colon, --apply writes after review.

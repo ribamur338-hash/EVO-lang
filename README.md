@@ -1,6 +1,6 @@
 # EVO — experimental AI-first programming language
 
-**Milestone 0.15 (token optimizer and compact expression functions).**
+**Milestone 0.16 (finite token masks and syntax repair).**
 
 EVO is designed to minimize end-to-end software development time for language models, not merely source length. The language changes in response to token counts, executable correctness, generation reliability and runtime measurements.
 
@@ -21,6 +21,13 @@ Extract this archive, then open a terminal in its root:
 The last command needs `tiktoken` (install using `python -m pip install tiktoken`). It creates `evo_full_program_results.json`. Without it, `python benchmark.py` measures characters, output equality and local runtime instead.
 
 **Trust boundary:** EVO executes transpiled Python in the current process or as a standalone Python file. It is not a secure sandbox. Run only trusted source code. Generated programs have ordinary user-level filesystem privileges.
+
+## Changes in 0.16
+
+- `python evo.py constrain request.json --profile data` accepts a JSON request with a fixed source prefix, 1–128 candidate suffix strings and optional reference source. Validates complete candidates with the real compiler, optional data policy and optional exact AST/source-metadata match. Emits a trie of real tokenizer IDs and sorted accepted candidates, with diagnostic codes for rejected choices. `--encoding o200k_base|cl100k_base`; `--emitted ID ...` returns the next permitted IDs and terminal candidate index. This is finite-menu constrained decoding infrastructure, not an unrestricted grammar mask or a live model integration.
+- `python evo.py syntax-fix file.evo` previews a unique missing block-colon insertion only when an indented suite already exists and the complete revised candidate passes the parser. Optional `--profile data`, `--json`, `--apply`. Invalid or ambiguous candidates are left unchanged; no execution or dependency reads.
+- `benchmark_constrain.py` enumerates all finite valid trie paths, verifies exact suffix round trips and expected outputs on trusted fixtures. For each of both tokenizers: 10 of 23 continuations accepted, 13 rejected, 34 trie nodes. Six colon repairs verified; six cases deliberately not edited.
+- No unrestricted grammar-constrained generation or model-provider token savings are claimed.
 
 ## Changes in 0.15
 

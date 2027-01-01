@@ -166,3 +166,8 @@ The included benchmark is a first controlled test of six small complete programs
 - Julia-inspired compact untyped expression functions, accepted after compiler fingerprint and runtime tests.
 - Bounded AST/source-map-preserving token optimization with dual-tokenizer dominance.
 - Controlled five-function cross-language snippet benchmark; Julia/Rust lexical only. Token-level constrained decoding and independent model trials remain future research.
+
+## Adopted in 0.16
+
+- Real-token finite-menu masks over compiler-validated continuations, with optional AST/source-metadata reference gate. General incremental grammar masking and model integration remain future research.
+- Preview-only unique missing-colon syntax repair; no guessed expressions or multiple unresolved errors.
