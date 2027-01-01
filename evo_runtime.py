@@ -96,11 +96,16 @@ def _evo_freq(values):
         counts[key]=counts.get(key,0)+1
     return counts
 
+def _evo_dyadic(value):
+    """Finite scalar as exact integer numerator over 2**shift."""
+    if _evo_builtins.type(value) is _evo_builtins.int:return value,0
+    n,d=value.as_integer_ratio()
+    return n,d.bit_length()-1
+
 def _evo_stats(values):
-    # Integer-only sums stay exact; binary floats are accumulated exactly as
-    # rational values, then rounded once on conversion back to a float.
-    count=0
-    total=0
+    # Align exact binary denominators once as needed, instead of allocating
+    # and normalizing a Fraction for every input. One streaming sum state.
+    count=0;total=0;shift=0
     low=high=None
     has_float=False
     for value in values:
@@ -109,18 +114,20 @@ def _evo_stats(values):
             raise EvoError("stats requires finite numbers, not booleans or other values")
         if kind is _evo_builtins.float:
             has_float=True
-            total+=_evo_fraction(value)
+            n,k=_evo_dyadic(value)
+            if k>shift:total<<=k-shift;shift=k
+            total+=n<<(shift-k)
         else:
-            total+=value
+            total+=value<<shift if shift else value
         if count==0:
             low=high=value
         else:
             if value<low:low=value
             if value>high:high=value
         count+=1
-    # Python raises OverflowError if a requested float result is unrepresentable.
-    mean=_evo_builtins.float(total/count) if count else None
-    return {"count":count,"sum":_evo_builtins.float(total) if has_float else total,
+    exact=_evo_fraction(total,1<<shift) if has_float else total
+    mean=_evo_builtins.float(exact/count) if count else None
+    return {"count":count,"sum":_evo_builtins.float(exact) if has_float else total,
             "min":low,"max":high,"mean":mean}
 
 def _evo_order(values, descending=False, keyed=False):
@@ -644,12 +651,21 @@ def dist2(a,b):
         _evo_builtins.type(b) is not _evo_builtins.list or
         _evo_builtins.len(a)!=_evo_builtins.len(b)):
         raise EvoError("dist2 requires equal-length numeric lists")
-    total=0
+    total=0;shift=0;has_float=False
     for x,y in _evo_builtins.zip(a,b):
         tx,ty=_evo_number(x),_evo_number(y)
-        delta=x-y if tx is ty is _evo_builtins.int else _evo_fraction(x)-_evo_fraction(y)
-        total+=delta*delta
-    return _evo_round_number(total)
+        if tx is ty is _evo_builtins.int:
+            term=(x-y)**2
+            total+=term<<shift if shift else term
+        else:
+            has_float=True
+            xn,xk=_evo_dyadic(x);yn,yk=_evo_dyadic(y)
+            k=_evo_builtins.max(xk,yk)
+            delta=(xn<<(k-xk))-(yn<<(k-yk))
+            k*=2
+            if k>shift:total<<=k-shift;shift=k
+            total+=delta*delta<<(shift-k)
+    return _evo_builtins.float(_evo_fraction(total,1<<shift)) if has_float else total
 
 def occurs(text,needle):
     if _evo_builtins.type(text) is not _evo_builtins.str or _evo_builtins.type(needle) is not _evo_builtins.str:

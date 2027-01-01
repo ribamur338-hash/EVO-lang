@@ -1,4 +1,4 @@
-# EVO-Bench — public development corpus v0.31
+# EVO-Bench — public development corpus v0.32
 
 100 task prompts, 300 explicitly authored input/expected-output cases,
 100 EVO references and 100 Python references. Categories:
@@ -87,6 +87,12 @@ EVO is shorter on 79, tied on 2 and longer on 19 (o200k_base).
 The reference implementations are not guaranteed token-optimal, and this
 corpus was designed by the EVO authors. These figures are descriptive of
 the supplied sources only, not a general language ranking or model savings.
+## 0.32 evaluator readiness and exact arithmetic
+
+Fixed 100-task references/prompts/cases unchanged. The external CLI requires
+matching isolation evidence before candidate execution. See SAFETY_032.md;
+no independently reviewed evaluator or actual provider use established.
+
 ## 0.31 lean generation and retry context
 
 The original 100-task public corpus references/cases/prompts remain unchanged.

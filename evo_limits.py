@@ -19,9 +19,10 @@ def execute(source,*,mode="run",wall=3.0,cpu=2,memory=128,output=65536):
     if not sys.platform.startswith("linux"):
         raise ValueError("Limited execution requires Linux; no unrestricted fallback.")
     if mode not in ("run","test"):raise ValueError("Invalid execution mode")
-    if not math.isfinite(wall) or not 0<wall<=60:raise ValueError("Wall seconds must be in (0,60]")
+    if type(wall) not in (int,float) or not math.isfinite(wall) or not 0<wall<=60:raise ValueError("Wall seconds must be in (0,60]")
     for name,value,lo,hi in (("CPU seconds",cpu,1,60),("Memory MiB",memory,32,2048),("Output bytes",output,128,1048576)):
         if type(value) is not int or not lo<=value<=hi:raise ValueError(f"{name} must be in [{lo},{hi}]")
+    if type(source) is not str:raise ValueError("Source must be text")
     raw=source.encode("utf-8")
     if len(raw)>MAX_SOURCE:raise ValueError("Source exceeds 256 KiB")
     with tempfile.TemporaryDirectory(prefix="evo-limit-") as directory:
@@ -68,7 +69,9 @@ def worker():
         print(f"Worker setup: {exc}",file=sys.stderr)
         return 71
     try:
-        source=sys.stdin.read()
+        raw=sys.stdin.buffer.read(MAX_SOURCE+1)
+        if len(raw)>MAX_SOURCE:raise ValueError("Source exceeds 256 KiB")
+        source=raw.decode("utf-8")
         if mode=="test":return evo.run_tests(source,"<EVO>",profile="data")
         evo.run(source,"<EVO>",profile="data")
         return 0

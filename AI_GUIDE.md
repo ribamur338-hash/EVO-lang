@@ -1,4 +1,4 @@
-# EVO 0.31 — coding-agent language guide
+# EVO 0.32 — coding-agent language guide
 
 ## Contract
 
@@ -602,3 +602,12 @@ are frozen before running. Defaults remain quick/legacy. Stream retains lexical
 records for committed physical lines but still reparses/checks every prefix, and
 finish runs the full validator. Ordinary no-local-import execution reuses the
 checked code object; data policy and local-module loading remain unchanged.
+
+### Evaluator evidence and exact streaming reductions (0.32)
+
+Stats and dist2 align finite binary floats in one scaled integer accumulator,
+retaining exact results and one final float rounding; integer results stay exact.
+The external candidate CLI requires matching passed smoke and complete review
+reports bound to image/source fingerprint. See evo_bench/SAFETY_032.md; reports
+are not authenticated, and no security certification or actual isolation test
+is implied. Local data/limit remains trusted-only, not a sandbox.

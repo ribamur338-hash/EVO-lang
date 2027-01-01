@@ -53,7 +53,7 @@ authorizes exactly one request, never bulk or automatic retries:
 Only if a candidate awaits grading, transfer candidate.json to the reviewed,
 dedicated evaluator. Follow the task/language shown by next (example size):
 
-    python -m evo_bench.isolated size python candidate.json --image sha256:REVIEWED_EVALUATOR_IMAGE_ID --reviewed-isolation --out grade.json
+    python -m evo_bench.isolated size python candidate.json --image sha256:REVIEWED_EVALUATOR_IMAGE_ID --reviewed-isolation --smoke-report isolation-smoke.json --review-report isolation-review.json --out grade.json
 
 Return the grade, not credentials, raw receipts or evaluator answers:
 

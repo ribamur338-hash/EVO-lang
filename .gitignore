@@ -37,3 +37,6 @@ evo_graph_results.json
 
 evo_dynamic_results.json
 evo_compiler_031_results.json
+
+evo_exact_032_results.json
+evo_readiness_results.json

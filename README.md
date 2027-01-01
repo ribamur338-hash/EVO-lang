@@ -1,6 +1,6 @@
 # EVO — experimental AI-first programming language
 
-**Milestone 0.31 (lean context and compiler work reuse).**
+**Milestone 0.32 (evaluator readiness gate and exact streaming reductions).**
 
 EVO is designed to minimize end-to-end software development time for language models, not merely source length. The language changes in response to token counts, executable correctness, generation reliability and runtime measurements.
 
@@ -21,6 +21,22 @@ Extract this archive, then open a terminal in its root:
 The last command needs `tiktoken` (install using `python -m pip install tiktoken`). It creates `evo_full_program_results.json`. Without it, `python benchmark.py` measures characters, output equality and local runtime instead.
 
 **Trust boundary:** EVO executes transpiled Python in the current process or as a standalone Python file. It is not a secure sandbox. Run only trusted source code. Generated programs have ordinary user-level filesystem privileges.
+
+## Changes in 0.32
+
+- External evaluator CLI now requires matching passed smoke report and a complete
+  independently supplied review report, bound to pinned local image and source
+  fingerprint. Refuses execution when evidence is missing or malformed. Reports
+  are caller-supplied, not authenticated or a security audit. Rootless Podman
+  remains unavailable in this development environment; actual isolation unverified.
+- Bounded metadata and candidate request reads, strict JSON (duplicates and nonfinite
+  output rejected), combined output cap and dedicated host process-group cleanup
+  on timeout/limit; worker validates envelope, file names/types and byte limits.
+- Stats and dist2 use a streaming scaled-integer accumulator for exact binary
+  rational arithmetic, preserving integer results and one final float rounding.
+  Local resource-limited worker checks source byte bounds independently.
+- Fixed public corpus unchanged. See `evo_bench/SAFETY_032.md` and isolation/README.md
+  for evidence schema and local measurements. No real model/provider call.
 
 ## Changes in 0.31
 

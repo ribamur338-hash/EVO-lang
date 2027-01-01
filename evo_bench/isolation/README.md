@@ -36,7 +36,7 @@ fresh VM or equivalent external boundary and review all automatic mounts.
 
 For a reviewed candidate JSON mapping filenames to source:
 
-    python -m evo_bench.isolated size python candidate.json --image sha256:REPLACE_WITH_LOCAL_ID --reviewed-isolation --out grade.json
+    python -m evo_bench.isolated size python candidate.json --image sha256:REPLACE_WITH_LOCAL_ID --reviewed-isolation --smoke-report isolation-smoke.json --review-report isolation-review.json --out grade.json
 
 A new container is used for each case. The host compares JSON output against
 expected values; the container gets only the candidate and the current input
@@ -66,3 +66,25 @@ outputs, wall and output limits; it does not prove complete resource or
 security isolation. Run it before executing generated candidates, in the
 dedicated VM only. Independently validate memory, disk, PIDs, network
 egress, host mounts, OCI hooks and cleanup too.
+
+
+## 0.32 evidence gate
+
+The external candidate CLI now requires both reports above. Run the trusted
+smoke probe first (only on the dedicated reviewed Linux evaluator); the
+result records the exact local image and source-policy SHA-256. Generate
+a blank independent reviewer checklist and have the reviewer fill it with
+actual documented evidence, not assumed values:
+
+    python -m evo_bench.readiness --image sha256:REPLACE_WITH_LOCAL_ID --template --out isolation-review.json
+    python -m evo_bench.readiness --image sha256:REPLACE_WITH_LOCAL_ID --smoke-report isolation-smoke.json --review-report isolation-review.json
+
+The template is intentionally **not passing**. Every check requires a passing
+boolean and nonempty evidence. Mismatched source/image, missing or malformed
+reports, missing Podman, or root/non-Linux account block the CLI. Metadata
+checks still run before launching each candidate. The grade records policy,
+smoke and review hashes. This is a completeness and identity gate only, **not
+authentication of the reviewer, proof of image build provenance, certification
+or actual enforcement**. API-level evaluate is a low-level helper for trusted
+smoke and mocked tests; never call it to bypass the evidence gate for candidates.
+See ../SAFETY_032.md.
