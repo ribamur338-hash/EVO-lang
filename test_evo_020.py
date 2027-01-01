@@ -17,7 +17,7 @@ class IsolationTests(unittest.TestCase):
         self.assertNotIn("--privileged",args)
         self.assertFalse(any(x.startswith(("-v","--volume","--mount")) for x in args))
     def test_fail_closed(self):
-        with patch.object(isolated.shutil,"which",return_value=None),patch.object(isolated.os,"geteuid",return_value=1000),patch.object(isolated.sys,"platform","linux"):
+        with patch.object(isolated.shutil,"which",return_value=None),patch.object(isolated.os,"geteuid",return_value=1000,create=True),patch.object(isolated.sys,"platform","linux"):
             with self.assertRaises(isolated.IsolationError):isolated.preflight("sha256:"+"a"*64)
         with self.assertRaises(isolated.IsolationError):isolated.preflight("latest")
     @unittest.skipUnless(sys.platform=="linux","Linux pipe selector")
