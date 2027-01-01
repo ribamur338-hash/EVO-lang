@@ -1,6 +1,6 @@
 # EVO — experimental AI-first programming language
 
-**Milestone 0.34 (streamed exact dot products and sparse rows).**
+**Milestone 0.35 (optimizer work reuse and efficient text IO).**
 
 EVO is designed to minimize end-to-end software development time for language models, not merely source length. The language changes in response to token counts, executable correctness, generation reliability and runtime measurements.
 
@@ -21,6 +21,22 @@ Extract this archive, then open a terminal in its root:
 The last command needs `tiktoken` (install using `python -m pip install tiktoken`). It creates `evo_full_program_results.json`. Without it, `python benchmark.py` measures characters, output equality and local runtime instead.
 
 **Trust boundary:** EVO executes transpiled Python in the current process or as a standalone Python file. It is not a secure sandbox. Run only trusted source code. Generated programs have ordinary user-level filesystem privileges.
+
+## Changes in 0.35
+
+- Source optimizer reuses bounded, per-invocation successful lexical records
+  across candidates, keeps physical source locations, and skips duplicate
+  candidate work for the deterministic default tokenizer. Existing attempt
+  budgets, strict two-tokenizer descent, full compilation and AST/metadata
+  equality checks are retained. Custom scorer call order stays unchanged.
+- Regex scans without capture groups use native whole-match findall; grouped
+  patterns retain finditer. Literal replacements use escaped native templates.
+- CSV file reading streams decoded lines into the strict parser instead of
+  materializing the full input text. The result remains an eager list of maps;
+  invalid mixed-error files may be rejected in a different order. CSV writes
+  still validate before overwriting.
+- See `evo_bench/TEXT_035.md` for local runtime/allocations, optimizer
+  work counts and cross-language measurements. No syntax changes or model calls.
 
 ## Changes in 0.34
 

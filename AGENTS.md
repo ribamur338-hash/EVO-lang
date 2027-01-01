@@ -30,6 +30,7 @@ syntax belongs in EXPERIMENTS.md until implemented and tested.
 - Run `python benchmark_functions.py` for functions and standard utilities; compare complete programs and verify callback evaluation, default semantics and empty inputs.
 - Run `python benchmark_types.py` for runtime contracts, static diagnostics and syntax-token candidates. Compare guards, not annotations alone.
 - Run `python benchmark_agents.py` for same-tokenizer AI-oriented language snippets; distinguish executed references from lexical-only ones.
+- Run test_evo_035 and benchmark_text_035.py for bounded optimizer work reuse, whole-match and literal regex semantics, and CSV stream/read and write validation. Run benchmark_text.py and benchmark_optimize.py for executed reference and source-token checks. See evo_bench/TEXT_035.md.
 - Run test_evo_034 and benchmark_matrix_034.py for exact dot/elementwise rounding, sparse rows, ordered union and list chunking; see evo_bench/MATRIX_034.md. Run benchmark_matrix.py for executed cross-language source comparisons.
 - Run test_evo_033 and benchmark_numeric_033.py for exact products, integer stats, radix conversion, and private intake/prompt boundaries. Run benchmark_numeric_languages_033.py for shared-domain executed source comparisons. See evo_bench/HELDOUT_033.md; never put actual held-out cases or grades into generation prompts or this repository.
 - Run test_evo_032 and benchmark_exact_032.py for strict evaluator request/output, readiness evidence and exact streaming arithmetic; see evo_bench/SAFETY_032.md. Do not run untrusted source on the host.
@@ -45,7 +46,7 @@ syntax belongs in EXPERIMENTS.md until implemented and tested.
 - Run test_evo_022 and `python -m evo_bench.context` for context measurements; compare guide variants only with matched real model trials.
 - Run test_evo_021 for mocked resumable model/repair campaigns and paired comparisons; see evo_bench/CAMPAIGNS.md. Never execute candidates outside reviewed isolation.
 - Run test_evo_020 for mocked API/isolator contracts; never claim rootless isolation or real provider use has been verified from those tests. See evo_bench/isolation/README.md and MODEL_PILOT.md.
-- Run `python -m evo_bench.compare` to compare archived 0.18, 0.19, 0.24, 0.27, 0.28, 0.29, 0.30, 0.31, 0.32 and 0.33 references on fixed tasks/cases. Offline trial ledgers are caller-supplied, not independently verified.
+- Run `python -m evo_bench.compare` to compare archived 0.18, 0.19, 0.24, 0.27, 0.28, 0.29, 0.30, 0.31, 0.32, 0.33 and 0.34 references on fixed tasks/cases. Offline trial ledgers are caller-supplied, not independently verified.
 - Run `python -m evo_bench.runner verify --tokens --out evo_bench_results.json` and `verify-starters` for the public development corpus; never describe it as an independent model trial.
 - Run `python benchmark_stream.py` for equivalent null-default snippets, line checkpoints and opt-in multi-colon repair; do not claim model consumption savings.
 - Run `python benchmark_constrain.py` for finite trie paths and conservative syntax repair; do not claim unrestricted grammar decoding or model usage.

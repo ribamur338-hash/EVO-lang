@@ -1,4 +1,4 @@
-"""EVO 0.34 experimental: lexer, parser, Python transpiler and run/check CLI."""
+"""EVO 0.35 experimental: lexer, parser, Python transpiler and run/check CLI."""
 import argparse
 import ast
 import keyword
@@ -261,10 +261,18 @@ def _lex_source_line(line,num):
     return (len(prefix),num,ts) if ts else None
 
 class Compiler:
-    def __init__(self,src):
+    def __init__(self,src,*,_lex_cache=None):
         self.lines=[];self.out=[];self.source_lines=[];self.tests=[];self.imports=[];self.exports=set();self.module_lines={};self.diagnostics=[];self.i=0;self.current_line=0
         for num,line in enumerate(src.splitlines(),1):
-            record=_lex_source_line(line,num)
+            if _lex_cache is not None and line in _lex_cache:
+                saved=_lex_cache[line]
+                record=(saved[0],num,saved[1]) if saved is not None else None
+            else:
+                record=_lex_source_line(line,num)
+                # Cache only successful lexing, with bounded entries and
+                # line size. Keep physical source locations candidate-local.
+                if _lex_cache is not None and len(_lex_cache)<1024 and len(line)<=512:
+                    _lex_cache[line]=(record[0],record[2]) if record else None
             if record:self.lines.append(record)
     @classmethod
     def _from_lexed_lines(cls,lines):

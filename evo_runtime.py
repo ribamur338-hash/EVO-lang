@@ -957,14 +957,9 @@ def _evo_columns(columns):
         raise EvoError("CSV column names must be unique")
     return columns
 
-def _evo_csv_parse(text,sep=","):
-    sep=_evo_delimiter(sep)
-    if not _evo_builtins.isinstance(text,_evo_builtins.str):
-        raise EvoError("CSV input must be text")
+def _evo_csv_rows(reader):
     try:
-        reader=_evo_csvlib.reader(_evo_io.StringIO(text.removeprefix("\ufeff"),newline=""),delimiter=sep,strict=True)
-        headers=None
-        rows=[]
+        headers=None;rows=[]
         for values in reader:
             if not values:continue
             if headers is None:
@@ -974,14 +969,18 @@ def _evo_csv_parse(text,sep=","):
                     raise EvoError(f"CSV row ending on line {reader.line_num} has the wrong number of fields")
                 rows.append(_evo_builtins.dict(_evo_builtins.zip(headers,values)))
         return rows
-    except _evo_csvlib.Error as exc:
-        raise EvoError(f"CSV: {exc}") from exc
+    except _evo_csvlib.Error as exc:raise EvoError(f"CSV: {exc}") from exc
+
+def _evo_csv_parse(text,sep=","):
+    sep=_evo_delimiter(sep)
+    if not _evo_builtins.isinstance(text,_evo_builtins.str):raise EvoError("CSV input must be text")
+    return _evo_csv_rows(_evo_csvlib.reader(_evo_io.StringIO(text.removeprefix("\ufeff"),newline=""),delimiter=sep,strict=True))
 
 def _evo_csv_cell(value):
     kind=_evo_builtins.type(value)
+    if kind is _evo_builtins.str:return value
     if value is None:return ""
     if kind is _evo_builtins.bool:return "true" if value else "false"
-    if kind is _evo_builtins.str:return value
     if kind is _evo_builtins.int or (kind is _evo_builtins.float and _evo_isfinite(value)):
         return _evo_builtins.str(value)
     raise EvoError("CSV cells must be strings, finite numbers, booleans or null")
@@ -1013,7 +1012,10 @@ class _evo_Csv:
     stringify=staticmethod(_evo_csv_stringify)
     @staticmethod
     def read(path,sep=","):
-        return _evo_csv_parse(_evo_Path(path).read_bytes().decode("utf-8"),sep)
+        sep=_evo_delimiter(sep)
+        # Keep parsed rows as before, but do not materialize the entire input.
+        with _evo_Path(path).open("r",encoding="utf-8-sig",newline="") as stream:
+            return _evo_csv_rows(_evo_csvlib.reader(stream,delimiter=sep,strict=True))
     @staticmethod
     def write(path,rows,columns=None,sep=","):
         data=_evo_csv_stringify(rows,columns,sep)
@@ -1033,12 +1035,17 @@ def _evo_regex_test(text,pattern):
 class _evo_Rx:
     @staticmethod
     def scan(text,pattern):
-        return [match.group(0) for match in _evo_regex_compile(text,pattern).finditer(text)]
+        compiled=_evo_regex_compile(text,pattern)
+        # findall is a native whole-match scan only without capture groups.
+        if not compiled.groups:return compiled.findall(text)
+        return [match.group(0) for match in compiled.finditer(text)]
     @staticmethod
     def replace(text,pattern,replacement):
         if not _evo_builtins.isinstance(replacement,_evo_builtins.str):
             raise EvoError("regex replacement must be a string")
-        return _evo_regex_compile(text,pattern).sub(lambda match:replacement,text)
+        # Escape backslashes so the engine's replacement template represents
+        # the same literal text, including backreferences and control escapes.
+        return _evo_regex_compile(text,pattern).sub(_evo_builtins.str.replace(replacement,"\\","\\\\"),text)
 
 rx=_evo_Rx()
 class _evo_Module:

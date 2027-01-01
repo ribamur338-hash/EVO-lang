@@ -5,15 +5,17 @@ search, not a proof of semantic equivalence for arbitrary source introspection.
 """
 import ast
 import json
+import sys
 import warnings
 from pathlib import Path
 import evo
 
 ENCODINGS=("o200k_base","cl100k_base")
 MAX_SOURCE=128*1024
+MAX_SEEN_BYTES=2*1024*1024
 
-def fingerprint(src):
-    compiler=evo.Compiler(src)
+def fingerprint(src,*,_lex_cache=None):
+    compiler=evo.Compiler(src,_lex_cache=_lex_cache)
     code=compiler.compile()
     return (ast.dump(ast.parse(code),include_attributes=False),
             tuple(compiler.source_lines),tuple(compiler.imports),
@@ -100,20 +102,32 @@ def line_candidates(line):
 def optimize(source,*,max_checks=512,counter=None):
     if len(source.encode("utf-8"))>MAX_SOURCE:raise ValueError("Source exceeds 128 KiB optimizer cap")
     if type(max_checks) is not int or not 1<=max_checks<=4096:raise ValueError("max_checks must be in [1,4096]")
-    original=fingerprint(source)
+    lex_cache={}
+    original=fingerprint(source,_lex_cache=lex_cache)
+    # Caller-provided scorers are not necessarily deterministic. Memoize
+    # candidates only when the built-in tokenizer is selected.
+    use_seen=counter is None
     counter=counter or token_counter()
     before=counter(source)
     current=source;score=before;changes=[];checks=0
+    seen=set();seen_bytes=0
     def consider(rule,candidate,line):
-        nonlocal current,score,checks
+        nonlocal current,score,checks,seen_bytes
         if checks>=max_checks or candidate==current:return False
         checks+=1
+        # Keep the original attempt budget and search order. A deterministic
+        # score that failed strict descent cannot improve at a later score.
+        if use_seen:
+            if candidate in seen:return False
+            size=sys.getsizeof(candidate)
+            if seen_bytes+size<=MAX_SEEN_BYTES:
+                seen.add(candidate);seen_bytes+=size
         new=counter(candidate)
         if not all(new[k]<=score[k] for k in ENCODINGS) or not any(new[k]<score[k] for k in ENCODINGS):return False
         try:
             with warnings.catch_warnings():
                 warnings.simplefilter("ignore",SyntaxWarning)
-                if fingerprint(candidate)!=original:return False
+                if fingerprint(candidate,_lex_cache=lex_cache)!=original:return False
         except (evo.EvoSyntax,RecursionError,SyntaxError,ValueError):return False
         changes.append(dict(rule=rule,line=line,tokens_saved={k:score[k]-new[k] for k in ENCODINGS}))
         current,score=candidate,new
@@ -123,9 +137,9 @@ def optimize(source,*,max_checks=512,counter=None):
     # an accepted edit. Strict token descent gives a finite search.
     while checks<max_checks:
         changed=False
-        for i,line in enumerate(current.splitlines(keepends=True)):
+        lines=current.splitlines(keepends=True)
+        for i in range(len(lines)):
             while checks<max_checks:
-                lines=current.splitlines(keepends=True)
                 line=lines[i]
                 accepted=False
                 for rule,proposal in line_candidates(line):
@@ -133,6 +147,7 @@ def optimize(source,*,max_checks=512,counter=None):
                     new="".join(lines[:i]+[proposal]+lines[i+1:])
                     if consider(rule,new,i+1):
                         changed=accepted=True
+                        lines=current.splitlines(keepends=True)
                         break
                 if not accepted:break
             if checks>=max_checks:break
