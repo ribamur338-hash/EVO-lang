@@ -1,0 +1,5 @@
+print comb(10,3),perm(5,2)
+print lis([3,1,2,5,4])
+print lcs("AGGTAB","GXTXAYB"),editdist("kitten","sitting")
+print subsetsum([3,5,7],8)?1:0
+print knapsack([[2,3],[3,4],[4,5]],5)

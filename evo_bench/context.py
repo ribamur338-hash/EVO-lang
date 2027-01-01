@@ -7,12 +7,12 @@ ROOT=Path(__file__).resolve().parents[1]
 STYLES=("quick","compact","adaptive","selective","full")
 # Category-level selection; never inspect reference solutions, cases or answers.
 SECTIONS={
-    "algorithms":("Core","Collections","Graphs","Numeric","Text"),
-    "data":("Core","Collections","Graphs","Numeric"),
-    "math":("Core","Collections","Graphs","Numeric"),
+    "algorithms":("Core","Collections","Graphs","Dynamic programming","Numeric","Text"),
+    "data":("Core","Collections","Graphs","Dynamic programming","Numeric"),
+    "math":("Core","Collections","Graphs","Dynamic programming","Numeric"),
     "modules":("Core","Collections","Text","Modules","Contracts and errors"),
     "text_json":("Core","Collections","Text"),
-    "repair":("Core","Collections","Graphs","Numeric","Text","Modules","Contracts and errors"),
+    "repair":("Core","Collections","Graphs","Dynamic programming","Numeric","Text","Modules","Contracts and errors"),
 }
 
 def compact_sections():

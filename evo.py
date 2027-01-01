@@ -1,4 +1,4 @@
-"""EVO 0.29 experimental: lexer, parser, Python transpiler and run/check CLI."""
+"""EVO 0.30 experimental: lexer, parser, Python transpiler and run/check CLI."""
 import argparse
 import ast
 import keyword

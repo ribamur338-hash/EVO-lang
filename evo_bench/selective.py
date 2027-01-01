@@ -23,6 +23,9 @@ CARDS = {
     "graphs": (
         r"\b(graphs?|vertices|vertex|adjacen\w*|breadth.first|depth.first|bfs|dfs|dijkstra|topolog\w*|shortest.path|minimum.hop|reachable)\b",
         "Graphs: directed adjacency map g={vertex:[neighbors]}, int/string vertices; missing keys are sinks. bfs(g,s),dfs(g,s) visit order; hops(g,s) reachable distances by edge count; shortpath(g,s,t) minimum-hop path or null; toposort(g) order or cycle error. dijkstra(g,s) reachable minimum costs; weighted adjacency {vertex:[[neighbor,nonnegative_integer_weight],...]}.\n"),
+    "dynamic": (
+        r"\b(dynamic programming|memo\w*|combinator\w*|binomial|permutation\w*|combination\w*|subsequence\w*|levenshtein|edit.distance|knapsack|subset.sum|lis|lcs)\b",
+        "DP/combinatorics: comb(n,k),perm(n,k) exact counts; memo(f,limit=128) cache pure function (hashable args, null unlimited); lis(xs) strict increasing subsequence length (finite numeric list); lcs(a,b) common subsequence length, editdist(a,b) Levenshtein distance (two lists or two strings); subsetsum(xs,target) boolean exact subset; knapsack(items,capacity) maximum value, items [weight,value] once each. Counts, weights, values, target/capacity nonnegative ints.\n"),
     "statistics": (
         r"\b(statistic\w*|mean|average|frequency|frequencies|histogram\w*|occurrences?|median|quantile\w*|variance|distribution\w*|extrema)\b",
         "Statistics: xs.stats,.freq or .stats(it if predicate),.freq(it if predicate). Stats keys count,sum,min,max,mean; empty min/max/mean=null. Finite numeric inputs (not bool); freq hashable keys. median(xs) nonempty finite numeric list -> float.\n"),

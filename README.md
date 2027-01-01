@@ -1,6 +1,6 @@
 # EVO — experimental AI-first programming language
 
-**Milestone 0.29 (graph traversal and shortest paths).**
+**Milestone 0.30 (dynamic programming, memoization and exact combinatorics).**
 
 EVO is designed to minimize end-to-end software development time for language models, not merely source length. The language changes in response to token counts, executable correctness, generation reliability and runtime measurements.
 
@@ -21,6 +21,12 @@ Extract this archive, then open a terminal in its root:
 The last command needs `tiktoken` (install using `python -m pip install tiktoken`). It creates `evo_full_program_results.json`. Without it, `python benchmark.py` measures characters, output equality and local runtime instead.
 
 **Trust boundary:** EVO executes transpiled Python in the current process or as a standalone Python file. It is not a secure sandbox. Run only trusted source code. Generated programs have ordinary user-level filesystem privileges.
+
+## Changes in 0.30
+
+- Eight utilities: comb, perm, memo, lis, lcs, editdist, subsetsum and knapsack. Exact combinatorics, bounded typed LRU memoization, binary-search subsequence length, bit-parallel strings, bitset/dense/sparse dynamic programming. No new grammar or runtime dependency.
+- New separate eight-task, 40-case public benchmark compares executable EVO, Python and JavaScript sources, including necessary imports. The original 100-task benchmark remains unchanged (1317/1311 vs Python 2071/2068); all 300 cases pass per language. Source tokens are not model usage.
+- Two paired examples (dynamic programming and the previously unpaired graph example). Dedicated task-cue selective guidance; compact fallback also grows. See `evo_bench/ALGORITHMS_030.md` for measurements, domains and resource trade-offs.
 
 ## Changes in 0.29
 

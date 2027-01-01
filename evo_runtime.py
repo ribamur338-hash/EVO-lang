@@ -7,7 +7,7 @@ import io as _evo_io
 import re as _evo_re
 import math
 from fractions import Fraction as _evo_fraction
-from math import isfinite as _evo_isfinite
+from math import isfinite as _evo_isfinite, comb as _evo_comb, perm as _evo_perm, gcd as _evo_gcd
 import builtins as _evo_builtins
 import inspect as _evo_inspect
 import functools as _evo_functools
@@ -355,7 +355,7 @@ def clamp(value,low,high):
 
 # General-purpose arithmetic and sequence utilities.
 def _evo_int_args(name,*values):
-    if any(_evo_builtins.type(x) is not _evo_builtins.int for x in values):
+    if _evo_builtins.any(_evo_builtins.type(x) is not _evo_builtins.int for x in values):
         raise EvoError(f"{name} requires integers, not booleans")
 
 def gcd(a,b):
@@ -370,6 +370,173 @@ def factorial(n):
     _evo_int_args("factorial",n)
     if n<0:raise EvoError("factorial requires a nonnegative integer")
     return math.factorial(n)
+
+def comb(n,k):
+    """Exact number of k-element combinations of n."""
+    _evo_int_args("comb",n,k)
+    if n<0 or k<0:raise EvoError("comb requires nonnegative integers")
+    return _evo_comb(n,k)
+
+def perm(n,k):
+    """Exact number of ordered selections without replacement."""
+    _evo_int_args("perm",n,k)
+    if n<0 or k<0:raise EvoError("perm requires nonnegative integers")
+    return _evo_perm(n,k)
+
+def memo(fn,limit=128):
+    """Cache successful calls to a pure function; arguments must be hashable."""
+    if not _evo_builtins.callable(fn):raise EvoError("memo requires a callable")
+    if limit is not None and (_evo_builtins.type(limit) is not _evo_builtins.int or limit<0):
+        raise EvoError("memo limit must be a nonnegative integer or null")
+    return _evo_functools.lru_cache(maxsize=limit,typed=True)(fn)
+
+def lis(xs):
+    """Length of a strictly increasing (not necessarily contiguous) subsequence."""
+    if _evo_builtins.type(xs) is not _evo_builtins.list:raise EvoError("lis requires a list")
+    tails=[]
+    for v in xs:
+        _evo_number(v)
+        i=_evo_bisect_left(tails,v)
+        if i==_evo_builtins.len(tails):tails.append(v)
+        else:tails[i]=v
+    return _evo_builtins.len(tails)
+
+def _evo_sequences(a,b):
+    if _evo_builtins.type(a) not in (_evo_builtins.str,_evo_builtins.list) or _evo_builtins.type(a) is not _evo_builtins.type(b):
+        raise EvoError("sequence operations require two lists or two strings")
+    return (a,b) if _evo_builtins.len(a)>=_evo_builtins.len(b) else (b,a)
+
+def _evo_masks(b):
+    # Bound alphabet storage; use scalar DP for high-cardinality strings.
+    if _evo_builtins.type(b) is not _evo_builtins.str:return None
+    masks={}
+    for i,c in _evo_builtins.enumerate(b):
+        if c not in masks and _evo_builtins.len(masks)>=256:return None
+        masks[c]=masks.get(c,0)|(1<<i)
+    return masks
+
+def lcs(a,b):
+    """Length of a longest common subsequence."""
+    a,b=_evo_sequences(a,b)
+    if not b:return 0
+    masks=_evo_masks(b)
+    if masks is not None:
+        row=0
+        for c in a:
+            x=masks.get(c,0)|row
+            row=x&~(x-((row<<1)|1))
+        return row.bit_count()
+    row=[0]*(_evo_builtins.len(b)+1)
+    for u in a:
+        diag=0
+        for j,v in _evo_builtins.enumerate(b,1):
+            old=row[j]
+            row[j]=diag+1 if u==v else _evo_builtins.max(row[j-1],old)
+            diag=old
+    return row[-1]
+
+def editdist(a,b):
+    """Unit-cost Levenshtein distance (insert, delete, substitute)."""
+    a,b=_evo_sequences(a,b)
+    n=_evo_builtins.len(b)
+    if not n:return _evo_builtins.len(a)
+    masks=_evo_masks(b)
+    if masks is not None:
+        # Bit-parallel Levenshtein, bounded to n bits.
+        full=(1<<n)-1;high=1<<(n-1)
+        pv=full;mv=0;score=n
+        for c in a:
+            eq=masks.get(c,0);xv=eq|mv
+            xh=(((eq&pv)+pv)^pv)|eq
+            ph=mv|~(xh|pv);mh=pv&xh
+            score+=(1 if ph&high else 0)-(1 if mh&high else 0)
+            ph=(ph<<1)|1;mh<<=1
+            pv=(mh|~(xv|ph))&full
+            mv=ph&xv&full
+        return score
+    row=_evo_builtins.list(_evo_builtins.range(n+1))
+    for i,u in _evo_builtins.enumerate(a,1):
+        diag=row[0];row[0]=i
+        for j,v in _evo_builtins.enumerate(b,1):
+            old=row[j]
+            row[j]=_evo_builtins.min(diag+(u!=v),old+1,row[j-1]+1)
+            diag=old
+    return row[-1]
+
+def subsetsum(xs,target):
+    """Whether a subset of nonnegative integers sums exactly to target."""
+    _evo_int_args("subsetsum",target)
+    if target<0 or _evo_builtins.type(xs) is not _evo_builtins.list:
+        raise EvoError("subsetsum requires a list and nonnegative target")
+    total=0;scale=0
+    for v in xs:
+        _evo_int_args("subsetsum",v)
+        if v<0:raise EvoError("subsetsum requires nonnegative values")
+        total+=v;scale=_evo_gcd(scale,v)
+    if target>total:return False
+    target=_evo_builtins.min(target,total-target)
+    if not target:return True
+    if target%scale:return False
+    target//=scale
+    # For vast target ranges avoid preallocating huge bitsets. Sparse
+    # state growth can still be exponential; no resource-limit guarantee.
+    if target>8_000_000:
+        reachable={0}
+        for v in xs:
+            v//=scale
+            if 0<v<=target:
+                reachable.update(a+v for a in _evo_builtins.list(reachable) if a+v<=target)
+                if target in reachable:return True
+        return False
+    # Only retain reachable sums up to the target, and avoid enormous shifts
+    # for items larger than the target. Each shift consumes an item once.
+    bits=1;mask=(1<<(target+1))-1
+    for v in xs:
+        v//=scale
+        if 0<v<=target:
+            bits=(bits|(bits<<v))&mask
+            if (bits>>target)&1:return True
+    return False
+
+def knapsack(items,capacity):
+    """Maximum total value of a 0/1 subset under an integer weight limit."""
+    _evo_int_args("knapsack",capacity)
+    if capacity<0 or _evo_builtins.type(items) is not _evo_builtins.list:
+        raise EvoError("knapsack requires a list and nonnegative capacity")
+    free=total=scale=0;use=[]
+    for item in items:
+        if _evo_builtins.type(item) is not _evo_builtins.list or _evo_builtins.len(item)!=2:
+            raise EvoError("knapsack items must be [weight,value]")
+        w,v=item
+        _evo_int_args("knapsack",w,v)
+        if w<0 or v<0:raise EvoError("knapsack requires nonnegative weights and values")
+        if not w:free+=v
+        elif w<=capacity and v:
+            use.append((w,v));total+=w;scale=_evo_gcd(scale,w)
+    if not use:return free
+    if total<=capacity:return free+_evo_builtins.sum(v for _,v in use)
+    capacity//=scale
+    if capacity>200_000:
+        # Keep only nondominated (weight,value) states. This avoids
+        # capacity-sized allocations, but worst-case frontier is exponential.
+        frontier={0:0}
+        for w,v in use:
+            w//=scale
+            updated=frontier.copy()
+            for a,b in frontier.items():
+                c=a+w
+                if c<=capacity and b+v>updated.get(c,-1):updated[c]=b+v
+            frontier={};best=-1
+            for c,b in _evo_builtins.sorted(updated.items()):
+                if b>best:frontier[c]=b;best=b
+        return free+_evo_builtins.max(frontier.values())
+    row=[0]*(capacity+1)
+    for w,v in use:
+        w//=scale
+        for c in _evo_builtins.range(capacity,w-1,-1):
+            candidate=row[c-w]+v
+            if candidate>row[c]:row[c]=candidate
+    return free+row[-1]
 
 # First twelve prime bases suffice below 2**64 (Sorenson & Webster).
 _evo_prime_bases=(2,3,5,7,11,13,17,19,23,29,31,37)

@@ -1,4 +1,4 @@
-(* EVO 0.29: source grammar, EBNF + indentation/Pratt constraints.
+(* EVO 0.30: source grammar, EBNF + indentation/Pratt constraints.
    This is a specification of the hand-written parser, not its generator.
    NEWLINE/INDENT/DEDENT are conceptual scanner tokens; blank/comment lines ignored.
    See AI_GUIDE.md and the JSON manifest from "python evo.py spec". *)
