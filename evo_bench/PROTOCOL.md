@@ -48,3 +48,7 @@ appropriate privacy controls.
 OpenAI Responses adapter. Both still require real infrastructure validation.
 Do not execute untrusted model candidates before the external security review;
 see isolation/README.md and MODEL_PILOT.md.
+
+0.21 implements resumable public-corpus campaigns and paired model reports.
+See CAMPAIGNS.md. No real model trials or independent isolation certification
+have occurred; held-out evaluator work remains pending.

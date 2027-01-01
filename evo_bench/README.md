@@ -142,3 +142,9 @@ is flagged but not prevented. Synthetic results are not model evidence.
 The corpus remains dev-0.19. See MODEL_PILOT.md for the one-request model
 adapter and isolation/README.md for the experimental external evaluator.
 No actual model or container runtime was available in development.
+
+## 0.21 campaigns
+
+See CAMPAIGNS.md for local Ollama/remote OpenAI paired trials, resumable
+repair and matched reports. Synthetic tests only; actual provider runs and
+external isolation validation remain pending.

@@ -1,6 +1,6 @@
 # EVO — experimental AI-first programming language
 
-**Milestone 0.20 (experimental external evaluator and model pilot).**
+**Milestone 0.21 (resumable model and repair campaigns).**
 
 EVO is designed to minimize end-to-end software development time for language models, not merely source length. The language changes in response to token counts, executable correctness, generation reliability and runtime measurements.
 
@@ -21,6 +21,12 @@ Extract this archive, then open a terminal in its root:
 The last command needs `tiktoken` (install using `python -m pip install tiktoken`). It creates `evo_full_program_results.json`. Without it, `python benchmark.py` measures characters, output equality and local runtime instead.
 
 **Trust boundary:** EVO executes transpiled Python in the current process or as a standalone Python file. It is not a secure sandbox. Run only trusted source code. Generated programs have ordinary user-level filesystem privileges.
+
+## Changes in 0.21
+
+- Loopback-only Ollama adapter with installed-model digest checking and native usage capture; no downloads or cloud endpoint. Requires a reviewed, offline local server.
+- Resumable paired model campaigns for Ollama or OpenAI, with bounded attempts, explicit one-call approval, immutable receipts, externally graded candidates and verdict-only repair context. Task/case/source/image identity checks guard grade mismatches.
+- Matched cross-model report comparison with pending trials and missing usage preserved. See `evo_bench/CAMPAIGNS.md`. No local model, real API call or container execution occurred in development; tests use synthetic fixtures. Public corpus and language semantics unchanged.
 
 ## Changes in 0.20
 

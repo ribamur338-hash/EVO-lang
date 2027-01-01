@@ -30,6 +30,7 @@ syntax belongs in EXPERIMENTS.md until implemented and tested.
 - Run `python benchmark_functions.py` for functions and standard utilities; compare complete programs and verify callback evaluation, default semantics and empty inputs.
 - Run `python benchmark_types.py` for runtime contracts, static diagnostics and syntax-token candidates. Compare guards, not annotations alone.
 - Run `python benchmark_agents.py` for same-tokenizer AI-oriented language snippets; distinguish executed references from lexical-only ones.
+- Run test_evo_021 for mocked resumable model/repair campaigns and paired comparisons; see evo_bench/CAMPAIGNS.md. Never execute candidates outside reviewed isolation.
 - Run test_evo_020 for mocked API/isolator contracts; never claim rootless isolation or real provider use has been verified from those tests. See evo_bench/isolation/README.md and MODEL_PILOT.md.
 - Run `python -m evo_bench.compare` to compare archived 0.18 references on fixed tasks/cases. Offline trial ledgers are caller-supplied, not independently verified.
 - Run `python -m evo_bench.runner verify --tokens --out evo_bench_results.json` and `verify-starters` for the public development corpus; never describe it as an independent model trial.

@@ -123,7 +123,7 @@ def evaluate(task,cases,language,files,image):
             except (ValueError,TypeError,RecursionError):verdict="invalid_json"
         rows.append({"verdict":verdict,"elapsed_ms":round((time.monotonic()-start)*1000)})
     return {"task":task["id"],"language":language,"image":image,"backend":"rootless-podman-experimental",
-            "source_sha256":digest(files),"passed":sum(r["verdict"]=="pass" for r in rows),"total":len(rows),"cases":rows}
+            "source_sha256":digest(files),"task_sha256":digest(task),"case_set_sha256":digest(cases),"passed":sum(r["verdict"]=="pass" for r in rows),"total":len(rows),"cases":rows}
 
 def main():
     p=argparse.ArgumentParser(description=__doc__)
