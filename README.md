@@ -1,6 +1,6 @@
 # EVO — experimental AI-first programming language
 
-**Milestone 0.33 (balanced exact arithmetic and private held-out intake).**
+**Milestone 0.34 (streamed exact dot products and sparse rows).**
 
 EVO is designed to minimize end-to-end software development time for language models, not merely source length. The language changes in response to token counts, executable correctness, generation reliability and runtime measurements.
 
@@ -21,6 +21,21 @@ Extract this archive, then open a terminal in its root:
 The last command needs `tiktoken` (install using `python -m pip install tiktoken`). It creates `evo_full_program_results.json`. Without it, `python benchmark.py` measures characters, output equality and local runtime instead.
 
 **Trust boundary:** EVO executes transpiled Python in the current process or as a standalone Python file. It is not a secure sandbox. Run only trusted source code. Generated programs have ordinary user-level filesystem privileges.
+
+## Changes in 0.34
+
+- Direct dot products stream exact dyadic factors, avoiding materialized
+  scaled vectors. Matrix products reuse scaled columns; sparse left rows
+  skip zero terms when their density and dimensions justify it.
+- Reusable scaled vectors avoid per-element tuples and scale in-place.
+  Elementwise floating products use native correctly rounded arithmetic
+  when operands are exactly representable in binary64, with exact dyadic
+  fallback for wide integers; preserve prior overflow and zero behavior.
+- Ordered union uses one hash table, and list chunking uses native slices.
+  Other iterables retain the streaming chunk path.
+- No grammar or reference-source changes. See `evo_bench/MATRIX_034.md`
+  for local runtime/allocation and executed source-token comparisons.
+  No model evaluation or independently verified isolation.
 
 ## Changes in 0.33
 

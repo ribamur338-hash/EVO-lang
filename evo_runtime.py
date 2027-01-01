@@ -309,9 +309,10 @@ def _evo_find(values):
 
 def _evo_setop(left,right,op):
     # Both inputs must contain hashable elements; validate each once.
-    a,b=_evo_builtins.dict.fromkeys(left),_evo_builtins.dict.fromkeys(right)
     if op=="union":
-        return _evo_builtins.list(a)+[x for x in b if x not in a]
+        # One ordered hash table, preserving the first representative.
+        return _evo_builtins.list(_evo_builtins.dict.fromkeys(_evo_chain.from_iterable((left,right))))
+    a,b=_evo_builtins.dict.fromkeys(left),_evo_builtins.dict.fromkeys(right)
     if op=="intersection":
         return [x for x in a if x in b]
     if op=="difference":
@@ -340,6 +341,8 @@ def fold(values,initial,fn):
 def chunks(values,size):
     if _evo_builtins.type(size) is not _evo_builtins.int or size<=0:
         raise EvoError("chunks size must be a positive integer")
+    if _evo_builtins.type(values) is _evo_builtins.list:
+        return [values[i:i+size] for i in _evo_builtins.range(0,_evo_builtins.len(values),size)]
     result=[];batch=[]
     for value in values:
         batch.append(value)
@@ -828,26 +831,57 @@ def _evo_scaled_vector(values):
     # common denominator per vector, avoiding fraction normalization per pair.
     if not _evo_builtins.any(_evo_builtins.type(x) is _evo_builtins.float for x in values):
         return values,0,False
-    pairs=[]
+    # Keep numerators and shifts in parallel lists, then scale in place.
+    # Avoid a tuple per element and a second output vector.
+    nums=[];shifts=[];shift=0
+    integer=_evo_builtins.int;kind=_evo_builtins.type
     for x in values:
-        if _evo_builtins.type(x) is _evo_builtins.float:
-            n,d=x.as_integer_ratio()
-            pairs.append((n,d.bit_length()-1))
-        else:
-            pairs.append((x,0))
-    shift=_evo_builtins.max(k for _,k in pairs)
-    return [n<<(shift-k) for n,k in pairs],shift,True
+        if kind(x) is integer:n,k=x,0
+        else:n,d=x.as_integer_ratio();k=d.bit_length()-1
+        nums.append(n);shifts.append(k)
+        if k>shift:shift=k
+    for i,k in _evo_builtins.enumerate(shifts):
+        if k!=shift:nums[i]<<=shift-k
+    return nums,shift,True
 
 def _evo_scaled_dot(a,b):
     av,ak,af=a;bv,bk,bf=b
     total=_evo_builtins.sum(_evo_builtins.map(_evo_operator_mul,av,bv))
-    if af or bf:
-        shift=ak+bk
+    return _evo_scaled_finish(total,ak+bk,af or bf)
+
+def _evo_scaled_finish(total,shift,has_float):
+    if has_float:
         return _evo_builtins.float(_evo_fraction(total,1<<shift)) if shift else _evo_builtins.float(total)
     return total
 
+def _evo_matrix_row(left,cols):
+    # Sparse row path is useful only when several column products reuse it.
+    # Compare zero on already validated, exactly scaled numeric values.
+    av,ak,af=left
+    n=_evo_builtins.len(av)
+    if n>=32 and _evo_builtins.len(cols)>=4 and av.count(0)>=n-n//8:
+        entries=[(i,x) for i,x in _evo_builtins.enumerate(av) if x]
+        return [_evo_scaled_finish(_evo_builtins.sum(x*bv[i] for i,x in entries),ak+bk,af or bf)
+                for bv,bk,bf in cols]
+    return [_evo_scaled_dot(left,col) for col in cols]
+
 def _evo_dot(a,b):
-    return _evo_scaled_dot(_evo_scaled_vector(a),_evo_scaled_vector(b))
+    # No vector is reused for this product: keep a streaming exact numerator
+    # and one common binary denominator instead of allocating scaled arrays.
+    kind=_evo_builtins.type;integer=_evo_builtins.int;real=_evo_builtins.float
+    if not (_evo_builtins.any(kind(x) is real for x in a) or
+            _evo_builtins.any(kind(y) is real for y in b)):
+        return _evo_builtins.sum(_evo_builtins.map(_evo_operator_mul,a,b))
+    total=0;shift=0
+    for x,y in _evo_builtins.zip(a,b):
+        if kind(x) is integer:xn,xk=x,0
+        else:xn,d=x.as_integer_ratio();xk=d.bit_length()-1
+        if kind(y) is integer:yn,yk=y,0
+        else:yn,d=y.as_integer_ratio();yk=d.bit_length()-1
+        k=xk+yk
+        if k>shift:total<<=k-shift;shift=k
+        total+=xn*yn<<(shift-k)
+    return _evo_scaled_finish(total,shift,True)
 
 def _evo_matmul(a,b):
     sa,sb=_evo_shape(a),_evo_shape(b)
@@ -863,8 +897,23 @@ def _evo_matmul(a,b):
     cols=[_evo_scaled_vector(col) for col in _evo_builtins.zip(*b)]
     if _evo_builtins.len(sa)==1:
         left=_evo_scaled_vector(a)
-        return [_evo_scaled_dot(left,col) for col in cols]
-    return [[_evo_scaled_dot(left,col) for col in cols] for left in _evo_builtins.map(_evo_scaled_vector,a)]
+        return _evo_matrix_row(left,cols)
+    return [_evo_matrix_row(left,cols) for left in _evo_builtins.map(_evo_scaled_vector,a)]
+
+def _evo_scalar_mul(x,y):
+    # Inputs have been checked. Native multiplication is exactly rounded
+    # for binary64 operands, including integers exactly representable in it.
+    # Fraction semantics make exact zero positive and raise on overflow.
+    integer=_evo_builtins.int;kind=_evo_builtins.type
+    xi=kind(x) is integer;yi=kind(y) is integer
+    if xi and yi:return x*y
+    if not x or not y:return 0.0
+    if (not xi or x.bit_length()<=53) and (not yi or y.bit_length()<=53):
+        z=x*y
+        if not _evo_isfinite(z):raise OverflowError("integer division result too large for a float")
+        return z
+    xn,xk=_evo_dyadic(x);yn,yk=_evo_dyadic(y)
+    return _evo_scaled_finish(xn*yn,xk+yk,True)
 
 def _evo_mul(a,b):
     sa,sb=_evo_shape(a),_evo_shape(b)
@@ -877,7 +926,7 @@ def _evo_mul(a,b):
             return [multiply(u,y) for u in x]
         if _evo_builtins.isinstance(y,_evo_builtins.list):
             return [multiply(x,v) for v in y]
-        return _evo_round_number(_evo_product(x,y))
+        return _evo_scalar_mul(x,y)
     return multiply(a,b)
 
 # Bind the builtins independently of user variables. Generators stay lazy.
