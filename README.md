@@ -1,6 +1,6 @@
 # EVO — experimental AI-first programming language
 
-**Milestone 0.13 (compact agent context, grammar and data profile).**
+**Milestone 0.14 (candidate validation and bounded Linux execution).**
 
 EVO is designed to minimize end-to-end software development time for language models, not merely source length. The language changes in response to token counts, executable correctness, generation reliability and runtime measurements.
 
@@ -21,6 +21,13 @@ Extract this archive, then open a terminal in its root:
 The last command needs `tiktoken` (install using `python -m pip install tiktoken`). It creates `evo_full_program_results.json`. Without it, `python benchmark.py` measures characters, output equality and local runtime instead.
 
 **Trust boundary:** EVO executes transpiled Python in the current process or as a standalone Python file. It is not a secure sandbox. Run only trusted source code. Generated programs have ordinary user-level filesystem privileges.
+
+## Changes in 0.14
+
+- `python evo.py validate file.evo` or `validate - --profile data` accepts a candidate and emits compact machine-readable compiler/policy diagnostics (or low-token text with `--plain`). No execution or dependency reads. This is a parser-backed post-generation gate, not token-level grammar-constrained decoding.
+- `python evo.py limit file.evo --json` runs the data profile in a fresh Linux process, with configurable wall-clock, CPU, address space and per-stream output limits. Optional `--test`. Defaults 3 seconds, 2 CPU seconds, 128 MiB and 64 KiB respectively, and 256 KiB source cap. Non-Linux fails closed. **Not a secure sandbox:** no filesystem/network isolation; trusted code only.
+- `python benchmark_limits.py` measures compact JSON, pretty JSON and plain feedback tokens on identical diagnostics and verifies resource limits and example output. These are local measurements, not model usage.
+- Offline evaluator supports `--profile data --bounded` on Linux. Independent AI trials and token-constrained generation remain future work.
 
 ## Changes in 0.13
 

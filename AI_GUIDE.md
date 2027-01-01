@@ -1,8 +1,28 @@
-# EVO 0.13 — coding-agent language guide
+# EVO 0.14 — coding-agent language guide
 
 ## Contract
 
 Write only the implemented syntax listed below. Use the smallest clear, correct program. Prefer native EVO aggregations when they accurately express the intended work. Run the program and test expected outputs. Proposed instructions are not accepted as language features until implemented and tested.
+
+## Candidate gate and process limits (0.14)
+
+    python evo.py validate - --profile data
+    python evo.py limit file.evo --json
+    python evo.py limit file.evo --test --wall 3 --cpu 2 --memory 128 --output 65536
+
+The gate accepts a file or stdin (-), returns compact JSON with ok and errors
+(each [line, code, message]), and uses the actual compiler rather than the
+approximate EBNF. Without --profile data it checks syntax only, and never
+loads local dependencies. S101 syntax, S102 excessive parser nesting;
+P-series data-policy diagnostics. Use --plain for low-token text feedback. This is post-generation validation, not
+token-level constrained decoding. A successful gate does not imply correctness.
+
+The Linux-only limit command applies the data profile in a fresh process with
+wall-clock seconds, CPU seconds, address-space MiB and per-stream output bytes.
+Defaults 3/2/128/65536; source cap 256 KiB. Reaching the output cap is failure.
+Memory allocation errors caught by EVO source need not stop it immediately;
+the address-space limit still applies. No OS filesystem/network sandbox,
+no security guarantee. Unsupported systems fail closed. Trusted code only.
 
 ## Compact reference and restricted data profile (0.13)
 

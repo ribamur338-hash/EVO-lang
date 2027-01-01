@@ -45,3 +45,7 @@ For EVO, optional --guide quick or --guide full records the selected reference's
 token length (not actual prompt/provider usage). Optional --profile data runs
 trusted candidates under the restricted data profile, not a sandbox.
 See COMPETITIVE.md for the planned version-pinned cross-language trial protocol.
+
+Optional `--profile data --bounded` selects the Linux resource-limited worker for
+trusted EVO candidates, not an external security sandbox. The same strict JSON
+case comparisons apply; the Python baseline is unchanged.

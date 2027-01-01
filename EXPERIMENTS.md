@@ -154,3 +154,9 @@ The included benchmark is a first controlled test of six small complete programs
 - Opt-in data profile: generated AST allowlist and reduced namespace,
   not OS isolation. Regression checks cover approved output equivalence
   and selected denials. Resource limits and capability sandbox remain open.
+
+## Adopted in 0.14
+
+- Actual-parser candidate gate with compact JSON; no execution or dependency loading.
+- Linux-only bounded data worker; resource caps are not filesystem or network isolation.
+- Future: true constrained decoding, external isolation and controlled model comparisons.

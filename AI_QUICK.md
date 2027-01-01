@@ -1,4 +1,4 @@
-# EVO 0.13 quick guide
+# EVO 0.14 quick guide
 EVO compiles to Python 3.10+. Use trusted code only. Read AI_GUIDE.md for full semantics. No invented commands.
 - UTF-8; ASCII identifiers; # comments; 4-space indentation, colon blocks, one statement per line. No semicolons. Literals true,false,null; strings in quotes; lists [1,2], maps {"a":1}.
 - Assignment x=1, x+=2, x++, x--, xs[0]=3, m["a"]+=1. Index from 0, negative indices and slices on reads. No field/slice writes.
@@ -16,3 +16,4 @@ EVO compiles to Python 3.10+. Use trusted code only. Read AI_GUIDE.md for full s
 - python evo.py check file.evo; lint file.evo [--hints|--json]; run file.evo; test file.evo; compile file.evo -o standalone.py. fix file.evo previews narrow module-name typo corrections, --apply writes after review. Lint is partial, not proof.
 - python evo.py audit file.evo; run file.evo --profile data; test file.evo --profile data. Restricted data profile: no imports or file/host/reflection names, only approved builtins and methods; JSON/CSV in memory only. NOT a sandbox; no time/memory limits. Use external isolation for untrusted code.
 - python evo.py spec: JSON lexer/precedence/type/policy metadata; grammar.ebnf approximates syntax; compiler is authority. Test outputs and record source, context, feedback and actual model usage separately.
+- validate - --profile data reads stdin; JSON ok/errors, each [line,code,message], checks parser/policy without execution or dependency resolution. --plain minimizes feedback. limit file.evo [--test] runs the Linux data profile with wall/CPU/address-space/output caps; trusted code only. Not a sandbox.

@@ -1,4 +1,4 @@
-"""EVO 0.13 experimental: lexer, parser, Python transpiler and run/check CLI."""
+"""EVO 0.14 experimental: lexer, parser, Python transpiler and run/check CLI."""
 import argparse
 import ast
 import keyword
@@ -515,6 +515,18 @@ def main():
         if name=="fix":p.add_argument("--apply",action="store_true")
         if name in ("run","test"):p.add_argument("--profile",choices=("data",))
         if name=="audit":p.add_argument("--json",action="store_true")
+    p=sub.add_parser("validate",help="nonexecuting parser/policy gate; compact JSON")
+    p.add_argument("file",help="source path or - for stdin")
+    p.add_argument("--profile",choices=("data",))
+    p.add_argument("--plain",action="store_true",help="minimal text feedback")
+    p=sub.add_parser("limit",help="Linux resource-limited data execution (trusted code only)")
+    p.add_argument("file",type=Path)
+    p.add_argument("--test",action="store_true")
+    p.add_argument("--wall",type=float,default=3.0)
+    p.add_argument("--cpu",type=int,default=2)
+    p.add_argument("--memory",type=int,default=128)
+    p.add_argument("--output",type=int,default=65536)
+    p.add_argument("--json",action="store_true")
     sub.add_parser("spec",help="emit machine-readable grammar metadata")
     sub.add_parser("guide",help="print compact agent guide")
     args=parser.parse_args()
@@ -526,6 +538,24 @@ def main():
         if args.command=="guide":
             print(Path(__file__).with_name("AI_QUICK.md").read_text(encoding="utf-8"),end="")
             return 0
+        if args.command=="validate":
+            from evo_validate import validate,format_plain
+            source=sys.stdin.read() if args.file=="-" else Path(args.file).read_text(encoding="utf-8-sig")
+            result=validate(source,data=args.profile=="data")
+            print(format_plain(result) if args.plain else _cli_json.dumps(result,ensure_ascii=False,separators=(",",":")))
+            return int(not result["ok"])
+        if args.command=="limit":
+            from evo_limits import execute,MAX_SOURCE
+            with args.file.open("rb") as f:raw=f.read(MAX_SOURCE+1)
+            if len(raw)>MAX_SOURCE:raise ValueError("Source exceeds 256 KiB")
+            result=execute(raw.decode("utf-8-sig"),mode="test" if args.test else "run",
+                           wall=args.wall,cpu=args.cpu,memory=args.memory,output=args.output)
+            if args.json:print(_cli_json.dumps(result,ensure_ascii=False,separators=(",",":")))
+            else:
+                print(result["stdout"],end="")
+                print(result["stderr"],end="",file=sys.stderr)
+                if result["status"]!="ok":print(f"EVO: {result['status']}",file=sys.stderr)
+            return int(result["status"]!="ok")
         src=args.file.read_text(encoding="utf-8-sig")
         if args.command=="audit":
             issues=audit_source(src,str(args.file))

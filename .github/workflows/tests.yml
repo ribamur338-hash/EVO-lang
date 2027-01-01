@@ -24,4 +24,6 @@ jobs:
       - run: python evo.py lint examples/types.evo
       - run: python evo.py audit examples/functions.evo
       - run: python evo.py test native_tests/functions.evo --profile data
+      - run: python evo.py validate examples/functions.evo --profile data
+      - run: python evo.py limit native_tests/functions.evo --test
       - run: python benchmark.py

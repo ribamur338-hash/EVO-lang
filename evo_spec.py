@@ -4,8 +4,10 @@ import evo_policy
 
 def manifest():
     return {
-        "version":"0.13",
+        "version":"0.14",
         "grammar":"grammar.ebnf",
+        "validation":{"command":"validate - --profile data","format":"{ok,errors:[[line,code,message]]}","executes":False},
+        "limited_execution":{"command":"limit","platform":"Linux","sandbox":False},
         "grammar_authority":"hand-written compiler; EBNF is a contextual approximation",
         "lexer":{"pattern":evo.TOKEN.pattern,"identifier":evo.NAME.pattern,
                  "reserved":sorted(evo.RESERVED),"forbidden_prefixes":["__","_evo_"],

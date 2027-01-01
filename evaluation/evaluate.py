@@ -9,7 +9,7 @@ from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1]
 TASKS=json.loads(Path(__file__).with_name("tasks.json").read_text())
 
-def evaluate(task,language,source,usage=None,*,preflight=False,profile=None,guide=None):
+def evaluate(task,language,source,usage=None,*,preflight=False,profile=None,guide=None,bounded=False):
     """Run each case in a fresh process. This is NOT a security sandbox."""
     import tiktoken
     src=Path(source).read_text(encoding="utf-8")
@@ -17,6 +17,7 @@ def evaluate(task,language,source,usage=None,*,preflight=False,profile=None,guid
     def counts(text):return {n:len(e.encode(text)) for n,e in enc.items()}
     tokens=counts(src)
     if language!="evo" and (profile or guide):raise ValueError("EVO profile/guide options require EVO")
+    if bounded and (language!="evo" or profile!="data"):raise ValueError("bounded evaluation requires EVO --profile data")
     context=None
     if guide:
         guide_path=ROOT/("AI_QUICK.md" if guide=="quick" else "AI_GUIDE.md")
@@ -45,7 +46,8 @@ def evaluate(task,language,source,usage=None,*,preflight=False,profile=None,guid
             if language=="evo":
                 tail=f"\nprint json.stringify(solve({literal}))\n"
                 name="candidate.evo";cmd=[sys.executable,str(ROOT/"evo.py"),"run",name]
-                if profile:cmd+=["--profile",profile]
+                if bounded:cmd=[sys.executable,str(ROOT/"evo.py"),"limit",name]
+                elif profile:cmd+=["--profile",profile]
             else:
                 tail=f"\nimport json as _eval_json\nprint(_eval_json.dumps(solve({value!r})))\n"
                 name="candidate.py";cmd=[sys.executable,name]
@@ -62,7 +64,7 @@ def evaluate(task,language,source,usage=None,*,preflight=False,profile=None,guid
             except subprocess.TimeoutExpired:result=dict(correct=False,diagnostic="timeout")
             result.update(input=value,expected=expected,elapsed_seconds=time.perf_counter()-start)
             results.append(result)
-    return dict(task=task,language=language,source_tokens=tokens,model_usage=usage,lint_preflight=lint,profile=profile,reference_context=context,
+    return dict(task=task,language=language,source_tokens=tokens,model_usage=usage,lint_preflight=lint,profile=profile,bounded=bounded,reference_context=context,
                 passed=sum(r["correct"] for r in results),total=len(results),cases=results)
 
 def main():
@@ -73,10 +75,11 @@ def main():
     parser.add_argument("--usage",type=Path)
     parser.add_argument("--lint",action="store_true",help="record EVO preflight feedback separately")
     parser.add_argument("--profile",choices=("data",))
+    parser.add_argument("--bounded",action="store_true",help="Linux resource limits; requires --profile data")
     parser.add_argument("--guide",choices=("quick","full"))
     args=parser.parse_args()
     usage=json.loads(args.usage.read_text()) if args.usage else None
-    report=evaluate(args.task,args.language,args.source,usage,preflight=args.lint,profile=args.profile,guide=args.guide)
+    report=evaluate(args.task,args.language,args.source,usage,preflight=args.lint,profile=args.profile,guide=args.guide,bounded=args.bounded)
     print(json.dumps(report,indent=2,ensure_ascii=False))
     return int(report["passed"]!=report["total"])
 if __name__=="__main__":sys.exit(main())
