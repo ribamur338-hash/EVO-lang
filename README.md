@@ -1,6 +1,6 @@
 # EVO — experimental AI-first programming language
 
-**Milestone 0.23 (compact feedback and focused retry context).**
+**Milestone 0.24 (general-purpose algorithm primitives).**
 
 EVO is designed to minimize end-to-end software development time for language models, not merely source length. The language changes in response to token counts, executable correctness, generation reliability and runtime measurements.
 
@@ -21,6 +21,12 @@ Extract this archive, then open a terminal in its root:
 The last command needs `tiktoken` (install using `python -m pip install tiktoken`). It creates `evo_full_program_results.json`. Without it, `python benchmark.py` measures characters, output equality and local runtime instead.
 
 **Trust boundary:** EVO executes transpiled Python in the current process or as a standalone Python file. It is not a secure sandbox. Run only trusted source code. Generated programs have ordinary user-level filesystem privileges.
+
+## Changes in 0.24
+
+- New reusable `apply`, `rotate`, `runs`, `median`, `dist2`, `occurs` and data-profile `pow` support. No grammar changes. See AI_GUIDE.md and evo_bench/ALGORITHMS.md for semantics and cross-language design references.
+- Twelve compact EVO references on unchanged tasks, cases and Python sources. All 300 cases pass in both languages. EVO 1394/1389 tokens vs Python 2071/2068 (o200k_base/cl100k_base); 32.7%/32.8% fewer. Previously 1599/1587. Algorithms 308/305 vs Python 485/485.
+- Both historical manifests and reference sets are retained; compare with `python -m evo_bench.compare`. Source comparisons only. Eager scans/groups may use more memory than loops; no claims of runtime speed, independent validation or model token savings.
 
 ## Changes in 0.23
 

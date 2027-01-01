@@ -1,4 +1,4 @@
-# EVO-Bench — public development corpus v0.19
+# EVO-Bench — public development corpus v0.24
 
 100 task prompts, 300 explicitly authored input/expected-output cases,
 100 EVO references and 100 Python references. Categories:
@@ -87,6 +87,26 @@ EVO is shorter on 79, tied on 2 and longer on 19 (o200k_base).
 The reference implementations are not guaranteed token-optimal, and this
 corpus was designed by the EVO authors. These figures are descriptive of
 the supplied sources only, not a general language ranking or model savings.
+## 0.24 reference results
+
+Same tasks, cases and Python references as 0.18/0.19; both historical
+reference hashes are checked by the comparator. All 300 cases pass per
+language. See [ALGORITHMS.md](ALGORITHMS.md) for design and limitations.
+
+| Category | EVO 0.19 | EVO 0.24 | Python (o200k_base) |
+|---|---:|---:|---:|
+| Data | 227 | 227 | 436 |
+| Algorithms | 439 | 308 | 485 |
+| Mathematics | 310 | 242 | 343 |
+| Text and JSON | 139 | 133 | 185 |
+| Two-file projects | 395 | 395 | 507 |
+| Repairs | 89 | 89 | 115 |
+| Total | 1599 | 1394 | 2071 |
+
+cl100k_base: EVO 1389, Python 2068. o200k_base: 95 wins, 3 ties, 2 losses
+on source length; cl100k_base: 96/2/2. Current guide size differs from prior
+versions; these figures do not represent total AI consumption.
+
 ## 0.19 reference results
 
 Tasks, cases and all Python source references are unchanged; archived 0.18
@@ -139,7 +159,7 @@ is flagged but not prevented. Synthetic results are not model evidence.
 
 ## 0.20 integration pilot
 
-The corpus remains dev-0.19. See MODEL_PILOT.md for the one-request model
+In 0.20 the corpus remained dev-0.19. See MODEL_PILOT.md for the one-request model
 adapter and isolation/README.md for the experimental external evaluator.
 No actual model or container runtime was available in development.
 

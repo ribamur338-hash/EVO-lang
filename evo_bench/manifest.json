@@ -15,10 +15,10 @@
   ],
   "sha256": {
     "cases.json": "e7a6077364e9c5ebbeefa7acd5d5b1993238ab6ff4dc2dc430550e9a02f5f5ef",
-    "references.json": "6b607b4bfe7087869a25b119c83704002300dfb644667cde615825bcf1215774",
+    "references.json": "a9ec50f0db70d604dac4011a6139e6f1cf053a7df6743d45d81e898a353a0631",
     "tasks.json": "6cb21cf25faa513af946e8023d4d5d2c42782f01747975680fe39d1a07d31546"
   },
   "split": "public_development",
   "tasks": 100,
-  "version": "dev-0.19"
+  "version": "dev-0.24"
 }

@@ -254,6 +254,57 @@ def scan(values,initial,fn):
         acc=fn(acc,value);result.append(acc)
     return result
 
+# General-purpose algorithm primitives (0.24).
+def apply(fn,args):
+    if not _evo_builtins.callable(fn) or _evo_builtins.type(args) is not _evo_builtins.list:
+        raise EvoError("apply requires a callable and a list of positional arguments")
+    return fn(*args)
+
+def rotate(value,k):
+    if _evo_builtins.type(value) not in (_evo_builtins.list,_evo_builtins.str):
+        raise EvoError("rotate requires a list or string")
+    _evo_int_args("rotate",k)
+    n=_evo_builtins.len(value)
+    if not n:return value[:]
+    k%=n
+    return value[k:]+value[:k]
+
+def runs(values,fn):
+    if not _evo_builtins.callable(fn):raise EvoError("runs requires a callable")
+    result=[]
+    for value in values:
+        if result and fn(result[-1][-1],value):
+            result[-1].append(value)
+        else:
+            result.append([value])
+    return result
+
+def median(values):
+    if _evo_builtins.type(values) is not _evo_builtins.list or not values:
+        raise EvoError("median requires a nonempty finite numeric list")
+    for value in values:_evo_number(value)
+    ordered=_evo_builtins.sorted(values)
+    n=_evo_builtins.len(ordered)
+    if n%2:return _evo_builtins.float(ordered[n//2])
+    return _evo_builtins.float((_evo_fraction(ordered[n//2-1])+_evo_fraction(ordered[n//2]))/2)
+
+def dist2(a,b):
+    if (_evo_builtins.type(a) is not _evo_builtins.list or
+        _evo_builtins.type(b) is not _evo_builtins.list or
+        _evo_builtins.len(a)!=_evo_builtins.len(b)):
+        raise EvoError("dist2 requires equal-length numeric lists")
+    total=0
+    for x,y in _evo_builtins.zip(a,b):
+        tx,ty=_evo_number(x),_evo_number(y)
+        delta=x-y if tx is ty is _evo_builtins.int else _evo_fraction(x)-_evo_fraction(y)
+        total+=delta*delta
+    return _evo_round_number(total)
+
+def occurs(text,needle):
+    if _evo_builtins.type(text) is not _evo_builtins.str or _evo_builtins.type(needle) is not _evo_builtins.str:
+        raise EvoError("occurs requires two strings")
+    return text.count(needle)
+
 def _evo_number(value):
     kind=_evo_builtins.type(value)
     if kind not in (_evo_builtins.int,_evo_builtins.float) or (kind is _evo_builtins.float and not _evo_isfinite(value)):

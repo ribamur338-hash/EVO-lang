@@ -8,29 +8,33 @@ from evo_bench.runner import load_suite,SUITE
 def compare():
     import tiktoken
     manifest,tasks,_,refs=load_suite()
-    old=json.loads((SUITE/"manifest_0.18.json").read_text())
-    raw=(SUITE/"references_0.18.json").read_bytes()
-    if hashlib.sha256(raw).hexdigest()!=old["sha256"]["references.json"]:
-        raise ValueError("Historical reference hash mismatch")
-    if any(old["sha256"][n]!=manifest["sha256"][n] for n in ("tasks.json","cases.json")):
-        raise ValueError("Tasks or cases changed")
-    baseline=json.loads(raw)
-    if baseline.keys()!=refs.keys() or any(baseline[k]["python"]!=refs[k]["python"] for k in refs):
-        raise ValueError("Python references or task IDs changed")
-    changes=[k for k in refs if refs[k]["evo"]!=baseline[k]["evo"]]
-    result={"baseline":old["version"],"current":manifest["version"],"tokenizer_version":tiktoken.__version__,
-            "unchanged_tasks_cases_python":True,"changed_evo_tasks":changes,"encodings":{}}
+    baselines={}
+    for version in ("0.18","0.19"):
+        old=json.loads((SUITE/f"manifest_{version}.json").read_text())
+        raw=(SUITE/f"references_{version}.json").read_bytes()
+        if hashlib.sha256(raw).hexdigest()!=old["sha256"]["references.json"]:
+            raise ValueError("Historical reference hash mismatch")
+        if any(old["sha256"][n]!=manifest["sha256"][n] for n in ("tasks.json","cases.json")):
+            raise ValueError("Tasks or cases changed")
+        baseline=json.loads(raw)
+        if baseline.keys()!=refs.keys() or any(baseline[k]["python"]!=refs[k]["python"] for k in refs):
+            raise ValueError("Python references or task IDs changed")
+        baselines[version]=baseline
+    result={"baseline":"dev-0.18","previous":"dev-0.19","current":manifest["version"],
+            "tokenizer_version":tiktoken.__version__,"unchanged_tasks_cases_python":True,
+            "changed_evo_tasks":[k for k in refs if refs[k]["evo"]!=baselines["0.18"][k]["evo"]],
+            "changed_since_019":[k for k in refs if refs[k]["evo"]!=baselines["0.19"][k]["evo"]],"encodings":{}}
     for name in ("o200k_base","cl100k_base"):
         enc=tiktoken.get_encoding(name)
         def count(files):return sum(len(enc.encode_ordinary(s)) for s in files.values())
-        rows={k:{"evo_018":count(baseline[k]["evo"]),"evo_019":count(refs[k]["evo"]),"python":count(refs[k]["python"])} for k in tasks}
+        rows={k:{"evo_018":count(baselines["0.18"][k]["evo"]),"evo_019":count(baselines["0.19"][k]["evo"]),"evo_024":count(refs[k]["evo"]),"python":count(refs[k]["python"])} for k in tasks}
         def aggregate(ids):
-            return {f:sum(rows[k][f] for k in ids) for f in ("evo_018","evo_019","python")}
+            return {f:sum(rows[k][f] for k in ids) for f in ("evo_018","evo_019","evo_024","python")}
         cats={cat:aggregate([k for k,t in tasks.items() if t["category"]==cat]) for cat in manifest["categories"]}
         result["encodings"][name]={"total":aggregate(list(tasks)),"categories":cats,
-            "wins":sum(r["evo_019"]<r["python"] for r in rows.values()),
-            "ties":sum(r["evo_019"]==r["python"] for r in rows.values()),
-            "losses":sum(r["evo_019"]>r["python"] for r in rows.values()),"tasks":rows}
+            "wins":sum(r["evo_024"]<r["python"] for r in rows.values()),
+            "ties":sum(r["evo_024"]==r["python"] for r in rows.values()),
+            "losses":sum(r["evo_024"]>r["python"] for r in rows.values()),"tasks":rows}
     return result
 
 def main():

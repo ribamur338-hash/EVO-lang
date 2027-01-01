@@ -1,4 +1,4 @@
-# EVO 0.23 — coding-agent language guide
+# EVO 0.24 — coding-agent language guide
 
 ## Contract
 
@@ -482,6 +482,18 @@ Fold and partition require callable arguments, consume an ordinary iterable in o
 - `scan(xs,initial,(a,x)=>a+x)`: list of successive left-fold accumulators, excluding initial; callback once per item in order, [] for empty input. Results hold accumulator references, not deep copies.
 
 Integer utilities reject booleans and floats. Utilities do not mutate inputs themselves; callbacks may. Large inputs can exhaust resources. No sandbox.
+
+### Reusable algorithm primitives (0.24)
+
+- `apply(f,args)`: invoke a callable once with a list of positional arguments, including an empty list. No keywords; callback errors propagate.
+- `rotate(xs,k)`: shallow list copy or string rotated left by k; negative k rotates right. Integer k (not bool), wraps modulo length. Empty input stays empty. Strings use Unicode code points.
+- `runs(xs,(a,b)=>predicate)`: eager list of consecutive groups; every adjacent pair is tested once in order, and a falsey result starts a new group. Empty iterable gives []; elements are shared, not deep copied.
+- `median(xs)`: nonempty list of finite int/float values, not bool; always returns float, averaging the two middle values for even lengths. May overflow for unrepresentable floats.
+- `dist2(a,b)`: squared Euclidean distance of equal-length finite numeric lists, not bool. Empty vectors give 0. Integer-only results are exact; mixed floats use exact binary rational intermediates and round once, with possible float overflow.
+- `occurs(text,needle)`: literal nonoverlapping string substring count; empty needle gives len(text)+1. Neither argument is a regex.
+- `pow(a,b,m)`: Python's built-in modular power (integer arguments, nonzero modulus; negative exponents require an inverse). Two-argument pow follows Python semantics. Not a cryptographic constant-time guarantee.
+
+All are available in the data profile and standalone compilation. No new grammar; inputs are not mutated by the utilities, although user callbacks may mutate objects. Eager scans/groups use linear extra memory.
 
 ### Existing standard utilities
 
