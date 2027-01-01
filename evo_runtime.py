@@ -11,6 +11,12 @@ from math import isfinite as _evo_isfinite
 import builtins as _evo_builtins
 import inspect as _evo_inspect
 import functools as _evo_functools
+import heapq as _evo_heapq
+from collections import deque as _evo_deque
+from itertools import count as _evo_counter
+from bisect import bisect_left as _evo_bisect_left, bisect_right as _evo_bisect_right
+from itertools import chain as _evo_chain
+from operator import mul as _evo_operator_mul
 
 class EvoError(RuntimeError): pass
 class EvoAssertion(EvoError): pass
@@ -124,6 +130,7 @@ def _evo_order(values, descending=False, keyed=False):
     return [item for key,item in pairs]
 
 def _evo_unique(values, keyed=False):
+    if not keyed:return _evo_builtins.list(_evo_builtins.dict.fromkeys(values))
     seen=_evo_builtins.set()
     result=[]
     for value in values:
@@ -132,6 +139,161 @@ def _evo_unique(values, keyed=False):
             seen.add(key)
             result.append(item)
     return result
+
+def indexof(xs,target):
+    """First matching index, or -1. Lists and strings only."""
+    kind=_evo_builtins.type(xs)
+    if kind is _evo_builtins.str:return xs.find(target)
+    if kind is not _evo_builtins.list:raise EvoError("indexof requires a list or string")
+    try:return xs.index(target)
+    except ValueError:return -1
+
+def bsearch(xs,target):
+    """First matching index in an ascending list, or -1."""
+    if _evo_builtins.type(xs) is not _evo_builtins.list:raise EvoError("bsearch requires a sorted list")
+    i=_evo_bisect_left(xs,target)
+    return i if i<_evo_builtins.len(xs) and xs[i]==target else -1
+
+def bounds(xs,target):
+    """Half-open equal range, or identical insertion indices."""
+    if _evo_builtins.type(xs) is not _evo_builtins.list:raise EvoError("bounds requires a sorted list")
+    return [_evo_bisect_left(xs,target),_evo_bisect_right(xs,target)]
+
+def top(xs,k,key=None,largest=True):
+    """Stable partial selection in descending (or ascending) order."""
+    if _evo_builtins.type(k) is not _evo_builtins.int or k<0:raise EvoError("top requires a nonnegative integer k")
+    if key is not None and not _evo_builtins.callable(key):raise EvoError("top key must be callable or null")
+    if _evo_builtins.type(largest) is not _evo_builtins.bool:raise EvoError("top largest must be boolean")
+    if not k:return []
+    select=_evo_heapq.nlargest if largest else _evo_heapq.nsmallest
+    return select(k,xs,key=key)
+
+def merge(*sequences):
+    """Stable merge of ascending iterables; sorted input is a precondition."""
+    if _evo_builtins.len(sequences)==2:
+        return _evo_builtins.sorted(_evo_chain.from_iterable(sequences))
+    return _evo_builtins.list(_evo_heapq.merge(*sequences))
+
+def _evo_node(node):
+    if _evo_builtins.type(node) not in (_evo_builtins.int,_evo_builtins.str):
+        raise EvoError("graph vertices must be integers or strings, not booleans")
+
+def _evo_graph(g,weighted=False):
+    # Validate even unreachable edges; cache exact types for the hot loop.
+    kind=_evo_builtins.type
+    node_types=(_evo_builtins.int,_evo_builtins.str)
+    if kind(g) is not _evo_builtins.dict:
+        raise EvoError("graph requires an adjacency map")
+    for u,edges in g.items():
+        _evo_node(u)
+        if kind(edges) is not _evo_builtins.list:
+            raise EvoError("graph adjacency must be a list")
+        if weighted:
+            for edge in edges:
+                if kind(edge) is not _evo_builtins.list or _evo_builtins.len(edge)!=2:
+                    raise EvoError("weighted edges must be [vertex,weight]")
+                v,w=edge
+                if kind(v) not in node_types:
+                    raise EvoError("graph vertices must be integers or strings, not booleans")
+                if kind(w) is not _evo_builtins.int or w<0:
+                    raise EvoError("dijkstra requires nonnegative integer weights")
+        else:
+            for v in edges:
+                if kind(v) not in node_types:
+                    raise EvoError("graph vertices must be integers or strings, not booleans")
+
+def _evo_hops(g,s):
+    distance={s:0}
+    queue=_evo_deque([s])
+    while queue:
+        u=queue.popleft()
+        d=distance[u]+1
+        for v in g.get(u,()):
+            if v not in distance:
+                distance[v]=d
+                queue.append(v)
+    return distance
+
+def bfs(g,s):
+    """Breadth-first visit order, following adjacency order."""
+    _evo_graph(g);_evo_node(s)
+    # The output list doubles as the FIFO; no distance map is needed.
+    out=[s];seen={s}
+    for u in out:
+        for v in g.get(u,()):
+            if v not in seen:
+                seen.add(v);out.append(v)
+    return out
+
+def hops(g,s):
+    """Minimum edge count to each reachable vertex."""
+    _evo_graph(g);_evo_node(s)
+    return _evo_hops(g,s)
+
+def dfs(g,s):
+    """Depth-first preorder; explicit iterator stack, no recursion limit."""
+    _evo_graph(g);_evo_node(s)
+    seen={s};out=[s]
+    stack=[_evo_builtins.iter(g.get(s,()))]
+    while stack:
+        for v in stack[-1]:
+            if v not in seen:
+                seen.add(v);out.append(v)
+                stack.append(_evo_builtins.iter(g.get(v,())))
+                break
+        else:stack.pop()
+    return out
+
+def shortpath(g,s,t):
+    """One minimum-hop path, breaking ties by adjacency order; null if absent."""
+    _evo_graph(g);_evo_node(s);_evo_node(t)
+    parents={s:None}
+    queue=_evo_deque([s])
+    while queue and t not in parents:
+        u=queue.popleft()
+        for v in g.get(u,()):
+            if v not in parents:
+                parents[v]=u
+                if v==t:break
+                queue.append(v)
+    if t not in parents:return None
+    out=[t]
+    while out[-1]!=s:out.append(parents[out[-1]])
+    out.reverse()
+    return out
+
+def dijkstra(g,s):
+    """Exact minimum nonnegative integer path costs to reachable vertices."""
+    _evo_graph(g,True);_evo_node(s)
+    dist={s:0}
+    serial=_evo_counter()
+    heap=[(0,_evo_builtins.next(serial),s)]
+    while heap:
+        cost,_,u=_evo_heapq.heappop(heap)
+        if cost!=dist[u]:continue
+        for v,w in g.get(u,()):
+            candidate=cost+w
+            if v not in dist or candidate<dist[v]:
+                dist[v]=candidate
+                _evo_heapq.heappush(heap,(candidate,_evo_builtins.next(serial),v))
+    return dist
+
+def toposort(g):
+    """Stable Kahn topological order; reject directed cycles."""
+    _evo_graph(g)
+    indegree=_evo_builtins.dict.fromkeys(g,0)
+    for edges in g.values():
+        for v in edges:indegree[v]=indegree.get(v,0)+1
+    queue=_evo_deque(v for v,d in indegree.items() if d==0)
+    out=[]
+    while queue:
+        u=queue.popleft();out.append(u)
+        for v in g.get(u,()):
+            indegree[v]-=1
+            if indegree[v]==0:queue.append(v)
+    if _evo_builtins.len(out)!=_evo_builtins.len(indegree):
+        raise EvoError("toposort requires an acyclic directed graph")
+    return out
 
 def _evo_find(values):
     return _evo_builtins.next(_evo_builtins.iter(values),None)
@@ -209,11 +371,29 @@ def factorial(n):
     if n<0:raise EvoError("factorial requires a nonnegative integer")
     return math.factorial(n)
 
+# First twelve prime bases suffice below 2**64 (Sorenson & Webster).
+_evo_prime_bases=(2,3,5,7,11,13,17,19,23,29,31,37)
+
 def isprime(n):
     _evo_int_args("isprime",n)
     if n<2:return False
-    if n%2==0:return n==2
-    for divisor in _evo_builtins.range(3,math.isqrt(n)+1,2):
+    for p in _evo_prime_bases:
+        if n%p==0:return n==p
+    if n>=10000:
+        d=n-1;s=0
+        while d%2==0:
+            s+=1;d//=2
+        for a in _evo_prime_bases:
+            x=_evo_builtins.pow(a,d,n)
+            if x==1 or x==n-1:continue
+            for _ in _evo_builtins.range(s-1):
+                x=x*x%n
+                if x==n-1:break
+            else:return False
+        if n<2**64:return True
+        # Above the proven bound, witnesses reject composites but cannot
+        # certify primes. Keep the prior exact (potentially slow) fallback.
+    for divisor in _evo_builtins.range(41,math.isqrt(n)+1,2):
         if n%divisor==0:return False
     return True
 
@@ -221,13 +401,17 @@ def primes(n):
     _evo_int_args("primes",n)
     if n<0:raise EvoError("primes requires a nonnegative upper bound")
     if n<3:return []
-    flags=_evo_builtins.bytearray(b"\x01")*n
-    flags[:2]=b"\x00\x00"
-    for p in _evo_builtins.range(2,math.isqrt(n-1)+1):
-        if flags[p]:
-            start=p*p
-            flags[start:n:p]=b"\x00"*(((n-1-start)//p)+1)
-    return [p for p in _evo_builtins.range(2,n) if flags[p]]
+    # Only odd candidates; index i denotes 2*i+1.
+    size=n//2
+    flags=_evo_builtins.bytearray(b"\x01")*size
+    flags[0]=0
+    for p in _evo_builtins.range(3,math.isqrt(n-1)+1,2):
+        if flags[p//2]:
+            start=p*p//2
+            flags[start::p]=b"\x00"*(((size-1-start)//p)+1)
+    result=[2]
+    result.extend(2*i+1 for i in _evo_builtins.range(1,size) if flags[i])
+    return result
 
 def base(value,radix):
     _evo_int_args("base",value,radix)
@@ -252,6 +436,128 @@ def scan(values,initial,fn):
     acc=initial;result=[]
     for value in values:
         acc=fn(acc,value);result.append(acc)
+    return result
+
+# General-purpose algorithm primitives (0.24).
+def apply(fn,args):
+    if not _evo_builtins.callable(fn) or _evo_builtins.type(args) is not _evo_builtins.list:
+        raise EvoError("apply requires a callable and a list of positional arguments")
+    return fn(*args)
+
+def rotate(value,k):
+    if _evo_builtins.type(value) not in (_evo_builtins.list,_evo_builtins.str):
+        raise EvoError("rotate requires a list or string")
+    _evo_int_args("rotate",k)
+    n=_evo_builtins.len(value)
+    if not n:return value[:]
+    k%=n
+    return value[k:]+value[:k]
+
+def runs(values,fn):
+    if not _evo_builtins.callable(fn):raise EvoError("runs requires a callable")
+    result=[]
+    for value in values:
+        if result and fn(result[-1][-1],value):
+            result[-1].append(value)
+        else:
+            result.append([value])
+    return result
+
+def median(values):
+    if _evo_builtins.type(values) is not _evo_builtins.list or not values:
+        raise EvoError("median requires a nonempty finite numeric list")
+    for value in values:_evo_number(value)
+    ordered=_evo_builtins.sorted(values)
+    n=_evo_builtins.len(ordered)
+    if n%2:return _evo_builtins.float(ordered[n//2])
+    return _evo_builtins.float((_evo_fraction(ordered[n//2-1])+_evo_fraction(ordered[n//2]))/2)
+
+def dist2(a,b):
+    if (_evo_builtins.type(a) is not _evo_builtins.list or
+        _evo_builtins.type(b) is not _evo_builtins.list or
+        _evo_builtins.len(a)!=_evo_builtins.len(b)):
+        raise EvoError("dist2 requires equal-length numeric lists")
+    total=0
+    for x,y in _evo_builtins.zip(a,b):
+        tx,ty=_evo_number(x),_evo_number(y)
+        delta=x-y if tx is ty is _evo_builtins.int else _evo_fraction(x)-_evo_fraction(y)
+        total+=delta*delta
+    return _evo_round_number(total)
+
+def occurs(text,needle):
+    if _evo_builtins.type(text) is not _evo_builtins.str or _evo_builtins.type(needle) is not _evo_builtins.str:
+        raise EvoError("occurs requires two strings")
+    return text.count(needle)
+
+# Streaming reductions and general numeric utilities (0.27).
+def fib(n):
+    _evo_int_args("fib",n)
+    if n<0:raise EvoError("fib requires a nonnegative integer")
+    a,b=0,1
+    for bit in _evo_builtins.bin(n)[2:]:
+        c=a*(2*b-a);d=a*a+b*b
+        a,b=(c,d) if bit=="0" else (d,c+d)
+    return a
+
+def digits(n,radix=10):
+    _evo_int_args("digits",n,radix)
+    if n<0 or not 2<=radix<=36:
+        raise EvoError("digits requires n>=0 and radix in [2,36]")
+    if n==0:return [0]
+    out=[]
+    while n:
+        n,r=_evo_builtins.divmod(n,radix)
+        out.append(r)
+    out.reverse()
+    return out
+
+def prod(values):
+    total=1
+    for value in values:
+        kind=_evo_number(value)
+        total*=value if kind is _evo_builtins.int else _evo_fraction(value)
+    return _evo_round_number(total)
+
+def scanmax(values,initial,fn):
+    if not _evo_builtins.callable(fn):raise EvoError("scanmax requires a callable")
+    acc=initial;seen=False;best=None
+    for value in values:
+        acc=fn(acc,value)
+        if not seen or acc>best:best=acc
+        seen=True
+    if not seen:raise EvoError("scanmax requires a nonempty iterable")
+    return best
+
+def guardfold(values,initial,fn,predicate):
+    if not (_evo_builtins.callable(fn) and _evo_builtins.callable(predicate)):
+        raise EvoError("guardfold requires two callables")
+    acc=initial
+    for value in values:
+        acc=fn(acc,value)
+        if not predicate(acc):return None
+    return acc
+
+def maxrun(values,fn):
+    if not _evo_builtins.callable(fn):raise EvoError("maxrun requires a callable")
+    iterator=_evo_builtins.iter(values)
+    try:prev=_evo_builtins.next(iterator)
+    except StopIteration:return 0
+    best=size=1
+    for value in iterator:
+        size=size+1 if fn(prev,value) else 1
+        if size>best:best=size
+        prev=value
+    return best
+
+def runheads(values,fn):
+    if not _evo_builtins.callable(fn):raise EvoError("runheads requires a callable")
+    iterator=_evo_builtins.iter(values)
+    try:prev=_evo_builtins.next(iterator)
+    except StopIteration:return []
+    result=[prev]
+    for value in iterator:
+        if not fn(prev,value):result.append(value)
+        prev=value
     return result
 
 def _evo_number(value):
@@ -293,11 +599,31 @@ def _evo_product(a,b):
 def _evo_round_number(value):
     return _evo_builtins.float(value) if _evo_builtins.isinstance(value,_evo_fraction) else value
 
+def _evo_scaled_vector(values):
+    # All finite binary float denominators are powers of two. Use one
+    # common denominator per vector, avoiding fraction normalization per pair.
+    if not _evo_builtins.any(_evo_builtins.type(x) is _evo_builtins.float for x in values):
+        return values,0,False
+    pairs=[]
+    for x in values:
+        if _evo_builtins.type(x) is _evo_builtins.float:
+            n,d=x.as_integer_ratio()
+            pairs.append((n,d.bit_length()-1))
+        else:
+            pairs.append((x,0))
+    shift=_evo_builtins.max(k for _,k in pairs)
+    return [n<<(shift-k) for n,k in pairs],shift,True
+
+def _evo_scaled_dot(a,b):
+    av,ak,af=a;bv,bk,bf=b
+    total=_evo_builtins.sum(_evo_builtins.map(_evo_operator_mul,av,bv))
+    if af or bf:
+        shift=ak+bk
+        return _evo_builtins.float(_evo_fraction(total,1<<shift)) if shift else _evo_builtins.float(total)
+    return total
+
 def _evo_dot(a,b):
-    total=0
-    for x,y in _evo_builtins.zip(a,b):
-        total+=_evo_product(x,y)
-    return _evo_round_number(total)
+    return _evo_scaled_dot(_evo_scaled_vector(a),_evo_scaled_vector(b))
 
 def _evo_matmul(a,b):
     sa,sb=_evo_shape(a),_evo_shape(b)
@@ -308,11 +634,13 @@ def _evo_matmul(a,b):
     if _evo_builtins.len(sa)==1 and _evo_builtins.len(sb)==1:
         return _evo_dot(a,b)
     if _evo_builtins.len(sb)==1:
-        return [_evo_dot(row,b) for row in a]
-    cols=_evo_builtins.list(_evo_builtins.zip(*b))
+        right=_evo_scaled_vector(b)
+        return [_evo_scaled_dot(_evo_scaled_vector(row),right) for row in a]
+    cols=[_evo_scaled_vector(col) for col in _evo_builtins.zip(*b)]
     if _evo_builtins.len(sa)==1:
-        return [_evo_dot(a,col) for col in cols]
-    return [[_evo_dot(row,col) for col in cols] for row in a]
+        left=_evo_scaled_vector(a)
+        return [_evo_scaled_dot(left,col) for col in cols]
+    return [[_evo_scaled_dot(left,col) for col in cols] for left in _evo_builtins.map(_evo_scaled_vector,a)]
 
 def _evo_mul(a,b):
     sa,sb=_evo_shape(a),_evo_shape(b)

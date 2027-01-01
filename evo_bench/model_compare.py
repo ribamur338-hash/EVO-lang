@@ -17,6 +17,7 @@ def compare(reports):
         plan=report["plan"]
         if plan.get("repair_style","legacy")!= base.get("repair_style","legacy"):raise ValueError("Repair styles differ")
         if plan.get("repair_prompts")!= base.get("repair_prompts"):raise ValueError("Repair prompts differ")
+        if plan.get("retry_contexts")!= base.get("retry_contexts"):raise ValueError("Retry contexts differ")
         if report["image"]!=image or any(plan[f]!=base[f] for f in fields) or keys(plan)!=expected:raise ValueError("Campaign arms not matched")
         identity=digest({"plan":plan,"image":image})
         if report["campaign_id"]!=identity or identity in ids:raise ValueError("Duplicate or mismatched campaign identity")

@@ -39,21 +39,35 @@ def measure():
         for (tid,language),trial in lookup.items():
             task=tasks[tid]
             source=task["starter"][language] if task["mode"]=="repair" else refs[tid][language]
-            prior={"record":{"verdict":"fail"},"result":{"candidate":source}}
+            prior={"record":{"verdict":"fail","attempt":1},"result":{"candidate":source}}
             first=repair_text(plans["legacy"],trial)
             texts={s:repair_text(plans[s],trial,prior) for s in STYLES}
             assert all(repair_text(plans[s],trial)==first for s in STYLES)
             rows.append({"task":tid,"language":language,"source_kind":"known_broken_starter" if task["mode"]=="repair" else "reference_length_proxy",
                          "tokens":{s:count(texts[s]) for s in STYLES}})
+        # Repeat failures and timeouts deliberately use broader context. Count
+        # complete second-retry and two-retry text, not estimated billing.
+        escalation=[]
+        for (tid,language),trial in lookup.items():
+            task=tasks[tid]
+            source=task["starter"][language] if task["mode"]=="repair" else refs[tid][language]
+            prior={"record":{"verdict":"fail","attempt":2},"result":{"candidate":source}}
+            timeout={"record":{"verdict":"timeout","attempt":1},"result":{"candidate":source}}
+            escalation.append({"task":tid,"language":language,"source_kind":"known_broken_starter" if task["mode"]=="repair" else "reference_length_proxy",
+                               "repeat_tokens":{s:count(repair_text(plans[s],trial,prior)) for s in STYLES},
+                               "timeout_tokens":{s:count(repair_text(plans[s],trial,timeout)) for s in STYLES}})
         invalid=[]
         for language in ("evo","python"):
-            trial=lookup[("size",language)];prior={"record":{"verdict":"fail"},"result":{"candidate":None}}
+            trial=lookup[("size",language)];prior={"record":{"verdict":"fail","attempt":1},"result":{"candidate":None}}
             invalid.append({"language":language,"tokens":{s:count(repair_text(plans[s],trial,prior)) for s in STYLES}})
         def total(rows,keys):return {k:sum(r["tokens"][k] for r in rows) for k in keys}
         reports["encodings"][name]={"diagnostic_totals":total(diagnostics,("json","plain","brief","packet")),"diagnostics":diagnostics,
              "retry_totals":{l:total([r for r in rows if r["language"]==l],STYLES) for l in ("evo","python")},
              "broken_starter_totals":{l:total([r for r in rows if r["language"]==l and r["source_kind"]=="known_broken_starter"],STYLES) for l in ("evo","python")},
-             "invalid_candidate":invalid,"retries":rows}
+             "invalid_candidate":invalid,"retries":rows,"escalation":escalation,
+             "repeat_totals":{l:{s:sum(r["repeat_tokens"][s] for r in escalation if r["language"]==l) for s in STYLES} for l in ("evo","python")},
+             "broken_starter_repeat_totals":{l:{s:sum(r["repeat_tokens"][s] for r in escalation if r["language"]==l and r["source_kind"]=="known_broken_starter") for s in STYLES} for l in ("evo","python")},
+             "timeout_totals":{l:{s:sum(r["timeout_tokens"][s] for r in escalation if r["language"]==l) for s in STYLES} for l in ("evo","python")}}
     return reports
 
 def main():

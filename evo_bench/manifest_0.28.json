@@ -1,0 +1,24 @@
+{
+  "cases": 300,
+  "categories": {
+    "algorithms": 20,
+    "data": 25,
+    "math": 15,
+    "modules": 15,
+    "repair": 10,
+    "text_json": 15
+  },
+  "independently_authored": false,
+  "languages_with_references": [
+    "evo",
+    "python"
+  ],
+  "sha256": {
+    "cases.json": "e7a6077364e9c5ebbeefa7acd5d5b1993238ab6ff4dc2dc430550e9a02f5f5ef",
+    "references.json": "b2b1dc52deeca675309518c6879ad75e09c42001fc8b3f00d8cfa104e89a7647",
+    "tasks.json": "6cb21cf25faa513af946e8023d4d5d2c42782f01747975680fe39d1a07d31546"
+  },
+  "split": "public_development",
+  "tasks": 100,
+  "version": "dev-0.28"
+}

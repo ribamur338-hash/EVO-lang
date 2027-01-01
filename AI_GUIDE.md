@@ -1,4 +1,4 @@
-# EVO 0.23 — coding-agent language guide
+# EVO 0.29 — coding-agent language guide
 
 ## Contract
 
@@ -483,6 +483,30 @@ Fold and partition require callable arguments, consume an ordinary iterable in o
 
 Integer utilities reject booleans and floats. Utilities do not mutate inputs themselves; callbacks may. Large inputs can exhaust resources. No sandbox.
 
+### Reusable algorithm primitives (0.24)
+
+- `apply(f,args)`: invoke a callable once with a list of positional arguments, including an empty list. No keywords; callback errors propagate.
+- `rotate(xs,k)`: shallow list copy or string rotated left by k; negative k rotates right. Integer k (not bool), wraps modulo length. Empty input stays empty. Strings use Unicode code points.
+- `runs(xs,(a,b)=>predicate)`: eager list of consecutive groups; every adjacent pair is tested once in order, and a falsey result starts a new group. Empty iterable gives []; elements are shared, not deep copied.
+- `median(xs)`: nonempty list of finite int/float values, not bool; always returns float, averaging the two middle values for even lengths. May overflow for unrepresentable floats.
+- `dist2(a,b)`: squared Euclidean distance of equal-length finite numeric lists, not bool. Empty vectors give 0. Integer-only results are exact; mixed floats use exact binary rational intermediates and round once, with possible float overflow.
+- `occurs(text,needle)`: literal nonoverlapping string substring count; empty needle gives len(text)+1. Neither argument is a regex.
+- `pow(a,b,m)`: Python's built-in modular power (integer arguments, nonzero modulus; negative exponents require an inverse). Two-argument pow follows Python semantics. Not a cryptographic constant-time guarantee.
+
+All are available in the data profile and standalone compilation. No new grammar; inputs are not mutated by the utilities, although user callbacks may mutate objects. Eager scans/groups use linear extra memory.
+
+### Streaming and numeric algorithms (0.27)
+
+- `fib(n)`: exact Fibonacci number, F(0)=0, F(1)=1, nonnegative integer n; fast doubling uses O(log n) big-integer arithmetic steps (not O(log n) bit time).
+- `digits(n,b=10)`: most-significant-first integer digits of nonnegative n in radix 2..36; zero yields [0]. Reject bool/float.
+- `prod(xs)`: finite numeric iterable, empty gives 1; exact integer or binary-rational accumulation, final float rounding if floats occur; rejects bool/nonfinite, possible float overflow.
+- `scanmax(xs,init,(a,v)=>step)`: maximum of successive left-fold values excluding init, nonempty iterable required. Compares as produced, keeps first on ties; no stored prefix list. Comparable accumulators; a mutable accumulator can change later, so not an exact substitute for max(scan(...)) with mutation.
+- `guardfold(xs,init,step,valid)`: fold, testing valid(accumulator) once after every update; returns null on first falsey result and stops before consuming another item. Otherwise final accumulator (init if empty). A successful null accumulator is also null. Initial value is not tested.
+- `maxrun(xs,(a,b)=>predicate)`: maximum length of consecutive run, zero if empty; `runheads(xs,predicate)`: first item of each consecutive run (empty -> []). Both use the same adjacent original-pair order and truthiness as runs, even when the previous item was not retained. maxrun stores no groups, runheads stores only output heads; references, not deep copies.
+- Existing `isprime` now uses small-prime division and deterministic Miller–Rabin for n below 2**64, with exact trial division fallback beyond that bound for candidates not rejected by witnesses. Large inputs can still be slow; not constant-time cryptography. `primes` marks odd candidates only, halving sieve flag storage.
+
+All new functions are available in the data profile and standalone compiler. No grammar changes. Callback exceptions propagate; utilities do not themselves mutate inputs. Memory claims exclude input/output and any callback-produced objects.
+
 ### Existing standard utilities
 
 
@@ -514,3 +538,28 @@ Do not emit `const` declarations, ambiguous BASIC equality with `=`, class decla
 6. Compare outputs with an independent reference. Report any unsupported feature rather than inventing working syntax.
 
 You do not need to retrain a language model to attempt this process. A specification, examples and execution feedback are sufficient to test in-context learning. Actual model proficiency must be measured, not assumed.
+
+### Search and partial ordering (0.28)
+
+indexof(xs,v) first index or -1 (list/string); bsearch(xs,v) first index or -1, bounds(xs,v) half-open equal range (ascending lists, unchecked). top(xs,k,key=null,largest=true) stable ordered partial selection; merge(a,b,...) stable sorted merge (ascending inputs).
+
+Supply top options positionally; key is a function or null, k is a nonnegative integer. k=0 consumes nothing; ties preserve input order. For bsearch/bounds, values must have consistent ascending comparison/equality. bounds returns identical insertion indices if absent. merge accepts zero or more ascending iterables and keeps duplicates. No sorted-input validation or mutation. Matrix @ uses exact scaled integer arithmetic with one final float rounding per dot; mixed inputs may require more temporary memory.
+
+### Graph algorithms (0.29)
+
+Graphs: directed adjacency map g={vertex:[neighbors]}, int/string vertices; missing keys are sinks. bfs(g,s),dfs(g,s) visit order; hops(g,s) reachable distances by edge count; shortpath(g,s,t) minimum-hop path or null; toposort(g) order or cycle error. dijkstra(g,s) reachable minimum costs; weighted adjacency {vertex:[[neighbor,nonnegative_integer_weight],...]}.
+
+All six validate the entire graph, even unreachable edges; vertices must be
+exact integers or strings (not bool), adjacency values lists. No mutation.
+Absent starting vertices are isolated; missing neighbor keys are sinks.
+Use both directions explicitly for undirected graphs. Duplicate edges and
+self-loops are permitted except that cycles make toposort fail.
+BFS/DFS follow neighbor list order; DFS is iterative preorder.
+hops includes s:0 and only reachable vertices. shortpath includes both
+endpoints, returns [s] when s=t, and chooses the first discovered shortest
+path on ties. dijkstra uses an exact integer heap, accepts zero weights,
+rejects negative, float and boolean weights, and does not return paths.
+toposort includes all keys and implicit sinks; initially ready keys follow
+map-key order then first-seen implicit nodes; newly ready vertices follow
+edge order. Empty graph gives []. Runtime depends on graph size and integer
+bit lengths. For JSON round trips prefer string vertex IDs.

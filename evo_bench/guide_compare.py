@@ -19,6 +19,7 @@ def compare(reports):
         plan=report["plan"];style=plan.get("guide_style","quick")
         if plan.get("repair_style","legacy")!= first.get("repair_style","legacy"):raise ValueError("Repair styles differ")
         if plan.get("repair_prompts")!= first.get("repair_prompts"):raise ValueError("Repair prompts differ")
+        if plan.get("retry_contexts")!= first.get("retry_contexts"):raise ValueError("Retry contexts differ")
         if style not in STYLES or style in styles:raise ValueError("Duplicate or unknown guide style")
         styles.add(style)
         if report["image"]!=image or any(plan[f]!=first[f] for f in fields) or keys(plan)!=expected:raise ValueError("Guide arms not matched")

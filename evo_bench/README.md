@@ -1,4 +1,4 @@
-# EVO-Bench — public development corpus v0.19
+# EVO-Bench — public development corpus v0.29
 
 100 task prompts, 300 explicitly authored input/expected-output cases,
 100 EVO references and 100 Python references. Categories:
@@ -87,6 +87,51 @@ EVO is shorter on 79, tied on 2 and longer on 19 (o200k_base).
 The reference implementations are not guaranteed token-optimal, and this
 corpus was designed by the EVO authors. These figures are descriptive of
 the supplied sources only, not a general language ranking or model savings.
+## 0.29 graph extension
+
+The fixed 100-task public corpus references/cases/prompts are unchanged from 0.28.
+A separate six-task, 30-case graph extension is executable with
+`python benchmark_graphs.py --tokens --out evo_graph_results.json`.
+It compares full solve(x) source with Python and JavaScript on valid shared
+inputs. See ALGORITHMS_029.md. This is not a held-out evaluation or model usage.
+
+## 0.28 reference results
+
+Same 100 tasks, 300 cases and Python sources. All 300 cases pass in both languages.
+EVO source totals 1317/1311 tokens vs 1331/1324 in 0.27 and Python 2071/2068;
+99 wins and one tie / 100 wins in o200k_base/cl100k_base, respectively.
+All four archived reference manifests remain comparable. See ALGORITHMS_028.md.
+These are trusted authored development references, not independent model results.
+
+## 0.27 reference results
+
+Tasks, cases and all Python references unchanged. Archived 0.18/0.19/0.24
+reference manifests are checked by the comparator. All 300 cases pass
+per language; EVO 1331/1324 source tokens vs Python 2071/2068
+(o200k_base/cl100k_base). 99 wins and 1 tie in o200k_base, 100 wins in
+cl100k_base. No held-out or model performance claim. See
+[ALGORITHMS_027.md](ALGORITHMS_027.md) for runtime and allocation measurements.
+
+## 0.24 reference results
+
+Same tasks, cases and Python references as 0.18/0.19; both historical
+reference hashes are checked by the comparator. All 300 cases pass per
+language. See [ALGORITHMS.md](ALGORITHMS.md) for design and limitations.
+
+| Category | EVO 0.19 | EVO 0.24 | Python (o200k_base) |
+|---|---:|---:|---:|
+| Data | 227 | 227 | 436 |
+| Algorithms | 439 | 308 | 485 |
+| Mathematics | 310 | 242 | 343 |
+| Text and JSON | 139 | 133 | 185 |
+| Two-file projects | 395 | 395 | 507 |
+| Repairs | 89 | 89 | 115 |
+| Total | 1599 | 1394 | 2071 |
+
+cl100k_base: EVO 1389, Python 2068. o200k_base: 95 wins, 3 ties, 2 losses
+on source length; cl100k_base: 96/2/2. Current guide size differs from prior
+versions; these figures do not represent total AI consumption.
+
 ## 0.19 reference results
 
 Tasks, cases and all Python source references are unchanged; archived 0.18
@@ -139,7 +184,7 @@ is flagged but not prevented. Synthetic results are not model evidence.
 
 ## 0.20 integration pilot
 
-The corpus remains dev-0.19. See MODEL_PILOT.md for the one-request model
+In 0.20 the corpus remained dev-0.19. See MODEL_PILOT.md for the one-request model
 adapter and isolation/README.md for the experimental external evaluator.
 No actual model or container runtime was available in development.
 

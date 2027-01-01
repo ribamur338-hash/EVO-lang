@@ -65,3 +65,9 @@ texts: 11614/10714/10714; no teaching context. Both encodings reported.
 These results describe complete rendered text, not model usage,
 latency, billable cost or repair success. Focused is not lossless
 relative to the full guide; promote only after real matched trials.
+
+## 0.26 escalating retry arm
+
+See [ESCALATING.md](ESCALATING.md) for the frozen selective/compact retry
+variants and repeated-failure measurements on dev-0.24. Historical figures
+above refer to 0.23; 0.26 uses the newer guide text.

@@ -1,6 +1,6 @@
 # EVO — experimental AI-first programming language
 
-**Milestone 0.23 (compact feedback and focused retry context).**
+**Milestone 0.29 (graph traversal and shortest paths).**
 
 EVO is designed to minimize end-to-end software development time for language models, not merely source length. The language changes in response to token counts, executable correctness, generation reliability and runtime measurements.
 
@@ -23,6 +23,42 @@ Extract this archive, then open a terminal in its root:
 The last command needs `tiktoken` (install using `python -m pip install tiktoken`). It creates `evo_full_program_results.json`. Without it, `python benchmark.py` measures characters, output equality and local runtime instead.
 
 **Trust boundary:** EVO executes transpiled Python in the current process or as a standalone Python file. It is not a secure sandbox. Run only trusted source code. Generated programs have ordinary user-level filesystem privileges.
+
+## Changes in 0.29
+
+- Six graph utilities: bfs, dfs, hops, shortpath, dijkstra, toposort. Directed adjacency maps, iterative traversals, exact nonnegative integer weighted costs, heap-based Dijkstra and deterministic topological ordering. No grammar or runtime dependency change. Full input validation and no mutation.
+- New separate public graph benchmark: six tasks, 30 valid cases each in EVO, Python and JavaScript. Source totals 48/48 vs Python 422/419 and JavaScript 440/440 tokens (o200k_base/cl100k_base). Standard-library/runtime internals excluded in all languages; valid shared domain, no independent model claim.
+- The frozen 100-task benchmark remains unchanged (1317/1311 vs Python 2071/2068); all 300 cases pass per language. The selective guide graph card is task-cue based; compact fallback also gains graph guidance, raising offline context. See `evo_bench/ALGORITHMS_029.md`.
+
+## Changes in 0.28
+
+- Exact matrix products now scale finite binary floats to integers once per row/column and round only the final dot product; pure integer results stay exact. Added indexof, bsearch, bounds, top, merge; unkeyed unique uses ordered hash keys. No grammar change.
+- Three shorter EVO source references on unchanged public tasks/cases/Python references. All 300 cases pass in both languages: 1317/1311 vs Python 2071/2068 tokens (o200k_base/cl100k_base), 36.4%/36.6% fewer. Selective search guidance adds 1112 tokens in each encoding across all 100 prompts vs 0.27. No model-usage claim.
+- Local benchmark: exact float 32x32 matrix product 168.5 -> 6.4 ms; top 10 of 100k 24.6 -> 1.4 ms. Timings are machine/input specific; float scaling increases traced memory in this example. Binary search requires pre-sorted inputs. See `evo_bench/ALGORITHMS_028.md`.
+
+## Changes in 0.27
+
+- Exact fast-doubling `fib`; `digits`, `prod`, `scanmax`, `guardfold`, `maxrun`, `runheads`. No grammar changes. Deterministic 64-bit Miller–Rabin in existing `isprime`; exact fallback beyond 64 bits. `primes` marks only odd candidates. New reductions avoid materializing prefix lists and groups.
+- Ten reference changes on unchanged 100 public tasks/cases/Python references. All 300 cases pass in both languages. EVO 1331/1324 tokens vs Python 2071/2068 (o200k_base/cl100k_base), 35.7%/36.0% fewer. Algorithms 250/245 vs Python 485/485. All 100 source pairs are shorter or equal in both encodings.
+- Local benchmark compares equivalent old/new implementations and traced allocation peaks with fixed inputs; some callbacks trade runtime for compactness. New guide text increases cold context (selective 60915/60589 vs prior 57740/57421); no claim of total model-token savings. See `evo_bench/ALGORITHMS_027.md`. Prior corpus reference hashes are archived.
+
+## Changes in 0.26
+
+- Opt-in `escalating` retry style: frozen selective guide for the first ordinary failed, well-formed file-map attempt; frozen compact guide on timeout, invalid map, or subsequent failure. No assumption of server-side conversation memory. Exact repeated EVO starter file maps are deduplicated; Python compact control remains identical.
+- On ten known-broken public EVO starters, first-retry text 4757/4734 tokens vs focused 10571/10520 and legacy 15451/15360 (o200k_base/cl100k_base). Across all 100 length examples (90 correct-source proxies), 54810/54512 vs focused 82837/82538. Repeated failure broadens context, so savings are not guaranteed across attempts.
+- Frozen retry variants and starter identity checks, deterministic mocked resume, matched-arm comparison. First-attempt guide remains independently selectable and quick/legacy remain defaults. Runtime grammar/corpus unchanged. See `evo_bench/ESCALATING.md`. No provider usage or independent model accuracy claims.
+
+## Changes in 0.25
+
+- Opt-in `selective` generation guide: always-on syntax core plus feature cards selected by generic public task-text cues. Repair, unknown, cue-free, highly multifaceted and certain complex tasks fall back to compact. No model calls, task-ID-based solution lookup, reference inspection or new grammar.
+- Same 100 public tasks, cases and references as 0.24. Complete EVO prompt text: 57740/57421 tokens vs adaptive 79953/79661 and quick 149858/148956 (o200k_base/cl100k_base). Source references remain 1394/1389 tokens. Not measured model usage or accuracy.
+- CLI: `python evo.py guide --style selective --task "Compute the dot product of two vectors."` and matching benchmark/trial guide arm. Existing quick/compact/adaptive/full guide content is unchanged (legacy headings retained for reproducibility); quick is still the default. See `evo_bench/SELECTIVE.md`.
+
+## Changes in 0.24
+
+- New reusable `apply`, `rotate`, `runs`, `median`, `dist2`, `occurs` and data-profile `pow` support. No grammar changes. See AI_GUIDE.md and evo_bench/ALGORITHMS.md for semantics and cross-language design references.
+- Twelve compact EVO references on unchanged tasks, cases and Python sources. All 300 cases pass in both languages. EVO 1394/1389 tokens vs Python 2071/2068 (o200k_base/cl100k_base); 32.7%/32.8% fewer. Previously 1599/1587. Algorithms 308/305 vs Python 485/485.
+- Both historical manifests and reference sets are retained; compare with `python -m evo_bench.compare`. Source comparisons only. Eager scans/groups may use more memory than loops; no claims of runtime speed, independent validation or model token savings.
 
 ## Changes in 0.23
 
