@@ -599,7 +599,7 @@ class Tests(unittest.TestCase):
         for cmd in ('spec','guide'):
             p=subprocess.run([sys.executable,str(ROOT/'evo.py'),cmd],capture_output=True,text=True)
             self.assertEqual(p.returncode,0,p.stderr)
-            if cmd=='spec':self.assertEqual(json.loads(p.stdout)['version'],'0.24')
+            if cmd=='spec':self.assertEqual(json.loads(p.stdout)['version'],'0.25')
             else:self.assertEqual(p.stdout,(ROOT/'AI_QUICK.md').read_text())
     def test_grammar_conformance_examples(self):
         for source in ('fn int f(int x=1)=>x+2','fn f():\n    return 1',

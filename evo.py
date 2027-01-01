@@ -1,4 +1,4 @@
-"""EVO 0.24 experimental: lexer, parser, Python transpiler and run/check CLI."""
+"""EVO 0.25 experimental: lexer, parser, Python transpiler and run/check CLI."""
 import argparse
 import ast
 import keyword
@@ -571,7 +571,10 @@ def main():
     p.add_argument("--output",type=int,default=65536)
     p.add_argument("--json",action="store_true")
     sub.add_parser("spec",help="emit machine-readable grammar metadata")
-    g=sub.add_parser("guide",help="print agent guide");g.add_argument("--style",choices=("quick","compact","full"),default="quick")
+    g=sub.add_parser("guide",help="print agent guide");g.add_argument("--style",choices=("quick","compact","selective","full"),default="quick")
+    g.add_argument("--task",help="public task text for selective guide")
+    g.add_argument("--category",default="general",help="optional task category for selective guide")
+    g.add_argument("--mode",choices=("function","project","repair"),default="function")
     args=parser.parse_args()
     try:
         if args.command=="spec":
@@ -579,6 +582,11 @@ def main():
             print(_cli_json.dumps(manifest(),separators=(",",":")))
             return 0
         if args.command=="guide":
+            if args.style=="selective":
+                from evo_bench.selective import render
+                if args.task is None:raise ValueError("Selective guide requires --task")
+                print(render(args.task,args.category,args.mode),end="")
+                return 0
             print(Path(__file__).with_name({"quick":"AI_QUICK.md","compact":"AI_COMPACT.md","full":"AI_GUIDE.md"}[args.style]).read_text(encoding="utf-8"),end="")
             return 0
         if args.command=="stream":

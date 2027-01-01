@@ -4,8 +4,9 @@ import evo_policy
 
 def manifest():
     return {
-        "version":"0.24",
+        "version":"0.25",
         "grammar":"grammar.ebnf",
+        "guide":{"default":"quick","selective":"opt-in public task-text cue selector; compact fallback","executes":False},
         "trial_ledger":{"module":"evo_bench.trials","executes":False,"model_called":False},
         "benchmark":{"module":"evo_bench.runner","split":"public_development","tasks":100,"independent":False},
         "stream":{"command":"stream","checkpoints":"committed LF-terminated lines","whole_grammar_token_mask":False,"executes":False},

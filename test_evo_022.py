@@ -30,7 +30,7 @@ class GuideTests(unittest.TestCase):
         self.assertIn("## Modules",context.guide("adaptive","modules"))
     def test_plan_frozen(self):
         plans=[make_plan(self.manifest,self.tasks,provider="openai",model="fixture",task_ids=["size"],repeats=1,guide_style=s) for s in context.STYLES]
-        self.assertEqual(len({p["plan_id"] for p in plans}),4)
+        self.assertEqual(len({p["plan_id"] for p in plans}),len(context.STYLES))
         self.assertEqual(len({p["prompts"]["size/python"]["sha256"] for p in plans}),1)
         for p in plans:validate_plan(p)
     def test_examples(self):

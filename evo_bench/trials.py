@@ -142,7 +142,7 @@ def main():
     p.add_argument("--seed",type=int,default=17);p.add_argument("--repeats",type=int,default=3)
     p.add_argument("--max-attempts",type=int,default=3);p.add_argument("--max-output-tokens",type=int,default=4096)
     p.add_argument("--kind",choices=("synthetic","model"),default="synthetic")
-    p.add_argument("--guide-style",choices=("quick","compact","adaptive","full"),default="quick");p.add_argument("--repair-style",choices=("legacy","compact","focused"),default="legacy");p.add_argument("--settings",type=Path);p.add_argument("--out",type=Path,required=True)
+    p.add_argument("--guide-style",choices=("quick","compact","adaptive","selective","full"),default="quick");p.add_argument("--repair-style",choices=("legacy","compact","focused"),default="legacy");p.add_argument("--settings",type=Path);p.add_argument("--out",type=Path,required=True)
     p=sub.add_parser("prompt");p.add_argument("plan",type=Path);p.add_argument("trial_id")
     p=sub.add_parser("summarize");p.add_argument("plan",type=Path);p.add_argument("records",type=Path);p.add_argument("--out",type=Path)
     try:

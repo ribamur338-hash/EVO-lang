@@ -62,3 +62,11 @@ native provider usage first, then choose the shorter guide only if results
 justify it. Synthetic and actual-model reports cannot mix. Current
 guide selection is opt-in; quick remains the default. No actual provider
 or isolation validation happened in this release.
+
+
+## 0.25 selective guide arm
+
+See [SELECTIVE.md](SELECTIVE.md) for the opt-in task-text cue selector, full
+prompt comparisons on dev-0.24, fallback rules and limitations.
+Legacy guide text is frozen; the older results above refer to 0.22, not
+current guide sizes. Use `--guide-style selective` in runner/trials.

@@ -1,6 +1,6 @@
 # EVO — experimental AI-first programming language
 
-**Milestone 0.24 (general-purpose algorithm primitives).**
+**Milestone 0.25 (selective generation context).**
 
 EVO is designed to minimize end-to-end software development time for language models, not merely source length. The language changes in response to token counts, executable correctness, generation reliability and runtime measurements.
 
@@ -21,6 +21,12 @@ Extract this archive, then open a terminal in its root:
 The last command needs `tiktoken` (install using `python -m pip install tiktoken`). It creates `evo_full_program_results.json`. Without it, `python benchmark.py` measures characters, output equality and local runtime instead.
 
 **Trust boundary:** EVO executes transpiled Python in the current process or as a standalone Python file. It is not a secure sandbox. Run only trusted source code. Generated programs have ordinary user-level filesystem privileges.
+
+## Changes in 0.25
+
+- Opt-in `selective` generation guide: always-on syntax core plus feature cards selected by generic public task-text cues. Repair, unknown, cue-free, highly multifaceted and certain complex tasks fall back to compact. No model calls, task-ID-based solution lookup, reference inspection or new grammar.
+- Same 100 public tasks, cases and references as 0.24. Complete EVO prompt text: 57740/57421 tokens vs adaptive 79953/79661 and quick 149858/148956 (o200k_base/cl100k_base). Source references remain 1394/1389 tokens. Not measured model usage or accuracy.
+- CLI: `python evo.py guide --style selective --task "Compute the dot product of two vectors."` and matching benchmark/trial guide arm. Existing quick/compact/adaptive/full guide content is unchanged (legacy headings retained for reproducibility); quick is still the default. See `evo_bench/SELECTIVE.md`.
 
 ## Changes in 0.24
 

@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 
 ROOT=Path(__file__).resolve().parents[1]
-STYLES=("quick","compact","adaptive","full")
+STYLES=("quick","compact","adaptive","selective","full")
 # Category-level selection; never inspect reference solutions, cases or answers.
 SECTIONS={
     "algorithms":("Core","Collections","Numeric","Text"),
@@ -26,11 +26,15 @@ def compact_sections():
     if set(sections)!=set(SECTIONS["repair"]):raise ValueError("Guide sections changed")
     return intro.rstrip()+"\n",sections
 
-def guide(style,category=None):
+def guide(style,category=None,*,task=None):
     if style not in STYLES:raise ValueError("Unknown guide style")
     if style in ("quick","full"):
         return (ROOT/("AI_QUICK.md" if style=="quick" else "AI_GUIDE.md")).read_text(encoding="utf-8")
     if style=="compact":return (ROOT/"AI_COMPACT.md").read_text(encoding="utf-8")
+    if style=="selective":
+        if task is None:raise ValueError("Selective guide requires task text and mode")
+        from evo_bench.selective import render
+        return render(task.get("prompt"),category,task.get("mode"))
     intro,sections=compact_sections()
     selected=SECTIONS.get(category)
     if selected is None:raise ValueError("Adaptive guide requires supported public category")
@@ -40,7 +44,12 @@ def measure():
     import tiktoken
     from evo_bench.runner import load_suite,render_prompt
     manifest,tasks,_,refs=load_suite()
-    result={"corpus":manifest["version"],"tokenizer_version":tiktoken.__version__,
+    from evo_bench.selective import select
+    selection={}
+    for tid,t in tasks.items():
+        cards,reason=select(t["prompt"],t["category"],t["mode"])
+        selection[tid]={"cards":list(cards),"fallback":reason}
+    result={"selective_trace":selection,"corpus":manifest["version"],"tokenizer_version":tiktoken.__version__,
             "kind":"offline_prompt_text_counts_not_model_usage","encodings":{}}
     for name in ("o200k_base","cl100k_base"):
         enc=tiktoken.get_encoding(name)

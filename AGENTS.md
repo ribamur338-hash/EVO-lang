@@ -30,6 +30,7 @@ syntax belongs in EXPERIMENTS.md until implemented and tested.
 - Run `python benchmark_functions.py` for functions and standard utilities; compare complete programs and verify callback evaluation, default semantics and empty inputs.
 - Run `python benchmark_types.py` for runtime contracts, static diagnostics and syntax-token candidates. Compare guards, not annotations alone.
 - Run `python benchmark_agents.py` for same-tokenizer AI-oriented language snippets; distinguish executed references from lexical-only ones.
+- Run test_evo_025 for selective guidance, conservative fallback and frozen-plan regressions; see evo_bench/SELECTIVE.md. No guide accuracy claim from offline counts.
 - Run test_evo_024 for numeric-domain, callback and standalone algorithm regressions; see evo_bench/ALGORITHMS.md.
 - Run test_evo_023 and `python -m evo_bench.feedback_bench` for lossless packet and retry-context regression; see evo_bench/FEEDBACK.md.
 - Run test_evo_022 and `python -m evo_bench.context` for context measurements; compare guide variants only with matched real model trials.
