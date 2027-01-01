@@ -15,7 +15,7 @@ def canonical(value):
 def digest(value):return hashlib.sha256(canonical(value)).hexdigest()
 
 def make_plan(manifest,tasks,*,provider,model,languages=("evo","python"),repeats=3,seed=17,max_attempts=3,
-              max_output_tokens=4096,settings=None,kind="synthetic",task_ids=None,guide_style="quick"):
+              max_output_tokens=4096,settings=None,kind="synthetic",task_ids=None,guide_style="quick",repair_style="legacy"):
     if not isinstance(provider,str) or not provider.strip() or not isinstance(model,str) or not model.strip():raise ValueError("provider and model must be nonempty")
     if len(set(languages))!=len(languages) or not languages or set(languages)-{"evo","python"}:raise ValueError("Full trial ledger supports EVO and Python")
     if type(max_attempts) is not int or not 1<=max_attempts<=10:raise ValueError("max_attempts must be 1..10")
@@ -26,18 +26,24 @@ def make_plan(manifest,tasks,*,provider,model,languages=("evo","python"),repeats
     if not task_ids or len(set(task_ids))!=len(task_ids) or set(task_ids)-set(tasks):raise ValueError("Invalid task selection")
     from evo_bench.context import STYLES
     if guide_style not in STYLES:raise ValueError("Unknown guide style")
-    prompts={}
+    from evo_bench.repair_context import STYLES as REPAIR_STYLES
+    if repair_style not in REPAIR_STYLES:raise ValueError("Unknown repair style")
+    prompts={};repair_prompts={}
     for id in task_ids:
         for language in languages:
             text=render_prompt(tasks[id],language,guide=guide_style if language=="evo" else False)
             prompts[id+"/"+language]={"text":text,"sha256":hashlib.sha256(text.encode("utf-8")).hexdigest()}
+            if repair_style=="focused":
+                alternate=render_prompt(tasks[id],language,guide="adaptive" if language=="evo" else False)
+                repair_prompts[id+"/"+language]={"text":alternate,"sha256":hashlib.sha256(alternate.encode("utf-8")).hexdigest()}
     trials=[]
     for i,row in enumerate(schedule(task_ids,languages,repeats,seed),1):
         key=row["task"]+"/"+row["language"]
         trials.append({"id":f"T{i:04d}",**row,"prompt_key":key,"prompt_sha256":prompts[key]["sha256"]})
     plan={"schema":1,"kind":kind,"corpus":manifest["version"],"corpus_sha256":manifest["sha256"],
           "provider":provider,"model":model,"settings":settings or {},"seed":seed,"repeats":repeats,
-          "max_attempts":max_attempts,"max_output_tokens":max_output_tokens,"guide_style":guide_style,"prompts":prompts,"trials":trials}
+          "max_attempts":max_attempts,"max_output_tokens":max_output_tokens,"guide_style":guide_style,"repair_style":repair_style,"prompts":prompts,"trials":trials}
+    if repair_style=="focused":plan["repair_prompts"]=repair_prompts
     return {**plan,"plan_id":digest(plan)}
 
 def validate_plan(plan):
@@ -48,6 +54,14 @@ def validate_plan(plan):
     if type(plan.get("max_attempts")) is not int or not 1<=plan["max_attempts"]<=10:raise ValueError("Invalid max_attempts")
     if type(plan.get("max_output_tokens")) is not int or not 1<=plan["max_output_tokens"]<=1000000:raise ValueError("Invalid max_output_tokens")
     trials=plan["trials"];prompts=plan["prompts"]
+    style=plan.get("repair_style","legacy")
+    if style not in ("legacy","compact","focused"):raise ValueError("Unknown repair style")
+    if style=="focused":
+        alternate=plan["repair_prompts"]
+        if alternate.keys()!=prompts.keys():raise ValueError("Repair prompt keys differ")
+        for p in alternate.values():
+            if hashlib.sha256(p["text"].encode("utf-8")).hexdigest()!=p["sha256"]:raise ValueError("Repair prompt hash mismatch")
+    elif "repair_prompts" in plan:raise ValueError("Unexpected repair prompts")
     if not trials or len(trials)>4000:raise ValueError("Invalid trial count")
     ids=set();keys=set()
     for trial in trials:
@@ -128,7 +142,7 @@ def main():
     p.add_argument("--seed",type=int,default=17);p.add_argument("--repeats",type=int,default=3)
     p.add_argument("--max-attempts",type=int,default=3);p.add_argument("--max-output-tokens",type=int,default=4096)
     p.add_argument("--kind",choices=("synthetic","model"),default="synthetic")
-    p.add_argument("--guide-style",choices=("quick","compact","adaptive","full"),default="quick");p.add_argument("--settings",type=Path);p.add_argument("--out",type=Path,required=True)
+    p.add_argument("--guide-style",choices=("quick","compact","adaptive","full"),default="quick");p.add_argument("--repair-style",choices=("legacy","compact","focused"),default="legacy");p.add_argument("--settings",type=Path);p.add_argument("--out",type=Path,required=True)
     p=sub.add_parser("prompt");p.add_argument("plan",type=Path);p.add_argument("trial_id")
     p=sub.add_parser("summarize");p.add_argument("plan",type=Path);p.add_argument("records",type=Path);p.add_argument("--out",type=Path)
     try:
@@ -138,7 +152,7 @@ def main():
             settings=json.loads(read_text(ns.settings)) if ns.settings else None
             plan=make_plan(manifest,tasks,provider=ns.provider,model=ns.model,languages=ns.language or ("evo","python"),
                            repeats=ns.repeats,seed=ns.seed,max_attempts=ns.max_attempts,max_output_tokens=ns.max_output_tokens,
-                           settings=settings,kind=ns.kind,task_ids=ns.task,guide_style=ns.guide_style)
+                           settings=settings,kind=ns.kind,task_ids=ns.task,guide_style=ns.guide_style,repair_style=ns.repair_style)
             ns.out.write_text(json.dumps(plan,ensure_ascii=False,indent=2)+"\n")
             print(json.dumps({"plan_id":plan["plan_id"],"trials":len(plan["trials"]),"kind":plan["kind"]}))
         elif ns.command=="prompt":

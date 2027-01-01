@@ -57,3 +57,7 @@ have occurred; held-out evaluator work remains pending.
 Freeze the exact guide prompt text before generation; do not promote the
 shorter guide until real model accuracy/repair/usage evidence supports it.
 See CONTEXT.md.
+
+0.23 supports frozen opt-in repair styles. Match initial prompts and all
+other trial conditions; compare repair accuracy and actual usage before
+changing defaults. See FEEDBACK.md.

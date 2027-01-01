@@ -1,4 +1,4 @@
-"""EVO 0.22 experimental: lexer, parser, Python transpiler and run/check CLI."""
+"""EVO 0.23 experimental: lexer, parser, Python transpiler and run/check CLI."""
 import argparse
 import ast
 import keyword
@@ -558,7 +558,10 @@ def main():
     p=sub.add_parser("validate",help="nonexecuting parser/policy gate; compact JSON")
     p.add_argument("file",help="source path or - for stdin")
     p.add_argument("--profile",choices=("data",))
-    p.add_argument("--plain",action="store_true",help="minimal text feedback")
+    feedback=p.add_mutually_exclusive_group()
+    feedback.add_argument("--plain",action="store_true",help="minimal text feedback")
+    feedback.add_argument("--brief",action="store_true",help="short human-readable diagnostics")
+    feedback.add_argument("--packet",action="store_true",help="lossless feedback packet v1")
     p=sub.add_parser("limit",help="Linux resource-limited data execution (trusted code only)")
     p.add_argument("file",type=Path)
     p.add_argument("--test",action="store_true")
@@ -594,7 +597,8 @@ def main():
             from evo_validate import validate,format_plain
             source=sys.stdin.read() if args.file=="-" else Path(args.file).read_text(encoding="utf-8-sig")
             result=validate(source,data=args.profile=="data")
-            print(format_plain(result) if args.plain else _cli_json.dumps(result,ensure_ascii=False,separators=(",",":")))
+            from evo_feedback import format_brief,format_packet
+            print(format_packet(result) if args.packet else format_brief(result) if args.brief else format_plain(result) if args.plain else _cli_json.dumps(result,ensure_ascii=False,separators=(",",":")))
             return int(not result["ok"])
         if args.command=="limit":
             from evo_limits import execute,MAX_SOURCE

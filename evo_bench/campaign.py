@@ -42,14 +42,8 @@ def metadata(root):
     return meta
 
 def request_for(plan,trial,previous=None):
-    text=plan["prompts"][trial["prompt_key"]]["text"]
-    if previous:
-        # No expected values, inputs, stderr or arbitrary evaluator diagnostics.
-        candidate=previous["result"]["candidate"]
-        feedback=previous["record"]["verdict"]
-        text+="\nPrevious attempt verdict: "+feedback+". Return a corrected complete JSON file map."
-        if candidate is not None:text+="\nPrevious source:\n"+canonical(candidate).decode()
-        else:text+="\nPrevious response did not contain a valid complete file map."
+    from evo_bench.repair_context import repair_text
+    text=repair_text(plan,trial,previous)
     if len(text.encode())>64*1024:raise ValueError("Combined repair prompt exceeds 64 KiB")
     if plan["provider"]=="ollama":return ollama.request_for(plan,text)
     return {"model":plan["model"],"input":text,"max_output_tokens":plan["max_output_tokens"],"store":False}

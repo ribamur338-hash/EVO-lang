@@ -4,7 +4,7 @@ import evo_policy
 
 def manifest():
     return {
-        "version":"0.22",
+        "version":"0.23",
         "grammar":"grammar.ebnf",
         "trial_ledger":{"module":"evo_bench.trials","executes":False,"model_called":False},
         "benchmark":{"module":"evo_bench.runner","split":"public_development","tasks":100,"independent":False},
@@ -13,7 +13,7 @@ def manifest():
         "syntax_repair":{"command":"syntax-fix","scope":"unique minimum missing block-colon insertions (1..3)","executes":False},
         "compact_function":"name(params)=expr (untyped expression function)",
         "optimizer":{"command":"optimize","encodings":["o200k_base","cl100k_base"],"executes":False,"criterion":"equal generated AST and source maps; neither token count increases"},
-        "validation":{"command":"validate - --profile data","format":"{ok,errors:[[line,code,message]]}","executes":False},
+        "validation":{"command":"validate - --profile data","format":"{ok,errors:[[line,code,message]]}","alternate_flags":["--plain","--brief","--packet"],"packet_version":1,"executes":False},
         "limited_execution":{"command":"limit","platform":"Linux","sandbox":False},
         "grammar_authority":"hand-written compiler; EBNF is a contextual approximation",
         "lexer":{"pattern":evo.TOKEN.pattern,"identifier":evo.NAME.pattern,

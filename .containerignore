@@ -11,6 +11,7 @@
 !evo_stream.py
 !evo_syntaxfix.py
 !evo_validate.py
+!evo_feedback.py
 !evo_bench/
 evo_bench/*
 !evo_bench/isolation/

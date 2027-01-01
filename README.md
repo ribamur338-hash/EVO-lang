@@ -1,6 +1,6 @@
 # EVO — experimental AI-first programming language
 
-**Milestone 0.22 (compact and category-adaptive generation context).**
+**Milestone 0.23 (compact feedback and focused retry context).**
 
 EVO is designed to minimize end-to-end software development time for language models, not merely source length. The language changes in response to token counts, executable correctness, generation reliability and runtime measurements.
 
@@ -21,6 +21,12 @@ Extract this archive, then open a terminal in its root:
 The last command needs `tiktoken` (install using `python -m pip install tiktoken`). It creates `evo_full_program_results.json`. Without it, `python benchmark.py` measures characters, output equality and local runtime instead.
 
 **Trust boundary:** EVO executes transpiled Python in the current process or as a standalone Python file. It is not a secure sandbox. Run only trusted source code. Generated programs have ordinary user-level filesystem privileges.
+
+## Changes in 0.23
+
+- Optional brief validation diagnostics and lossless packet v1; compatible existing plain/JSON and exit codes. On 15 authored validator fixtures, o200k_base JSON 432, plain 258, brief 193, packet 198 tokens.
+- Frozen retry context styles legacy/compact/focused. Initial prompts unchanged, focused uses pre-frozen adaptive EVO guide for retries only. Ten known-broken EVO starters: 14591 -> 9911 full retry-prompt tokens (-32.1%). Matched repair comparator and no untrusted execution.
+- See `evo_bench/FEEDBACK.md` for tests, measurements and caveats. No model performance or provider billing claims; default remains legacy.
 
 ## Changes in 0.22
 

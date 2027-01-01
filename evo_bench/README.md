@@ -154,3 +154,8 @@ external isolation validation remain pending.
 See CONTEXT.md for opt-in compact/adaptive/full guide styles, token
 measurements and matched same-model guide comparison. The quick guide
 remains default. No model accuracy claim.
+
+## 0.23 repair context
+
+See FEEDBACK.md for brief/packet validation feedback, opt-in focused retry
+context and paired repair-arm comparisons. No observed model savings.

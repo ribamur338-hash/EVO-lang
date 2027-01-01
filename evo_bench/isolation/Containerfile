@@ -3,7 +3,7 @@
 ARG BASE_IMAGE
 FROM ${BASE_IMAGE}
 WORKDIR /opt/evo
-COPY evo.py evo_runtime.py evo_policy.py evo_spec.py evo_lint.py evo_optimize.py evo_constrain.py evo_limits.py evo_repair.py evo_stream.py evo_syntaxfix.py evo_validate.py /opt/evo/
+COPY evo.py evo_runtime.py evo_policy.py evo_spec.py evo_lint.py evo_optimize.py evo_constrain.py evo_limits.py evo_repair.py evo_stream.py evo_syntaxfix.py evo_validate.py evo_feedback.py /opt/evo/
 COPY evo_bench/isolation/worker.py /opt/evo/worker.py
 RUN mkdir /work && chmod 1777 /work
 USER 65532:65532
