@@ -1,12 +1,74 @@
 """EVO runtime (Python 3.10+). Local, trusted programs only."""
 from pathlib import Path
+from pathlib import Path as _evo_Path
 import json as _json
+import csv as _evo_csvlib
+import io as _evo_io
+import re as _evo_re
 import math
 from fractions import Fraction as _evo_fraction
 from math import isfinite as _evo_isfinite
 import builtins as _evo_builtins
+import inspect as _evo_inspect
+import functools as _evo_functools
 
 class EvoError(RuntimeError): pass
+class EvoAssertion(EvoError): pass
+_evo_Exception=Exception
+
+def _evo_type_name(value):
+    kind=_evo_builtins.type(value)
+    names={_evo_builtins.int:"int",_evo_builtins.float:"float",_evo_builtins.str:"str",
+           _evo_builtins.bool:"bool",_evo_builtins.list:"list",_evo_builtins.dict:"map",
+           _evo_builtins.type(None):"null"}
+    return names.get(kind,"fn" if _evo_builtins.callable(value) else kind.__name__)
+
+def _evo_type_check(value,expected,context):
+    kind=_evo_builtins.type(value)
+    exact={"int":_evo_builtins.int,"float":_evo_builtins.float,"str":_evo_builtins.str,
+           "bool":_evo_builtins.bool,"list":_evo_builtins.list,"map":_evo_builtins.dict,
+           "null":_evo_builtins.type(None)}
+    if (expected=="any" or (expected in exact and kind is exact[expected])
+        or (expected=="num" and kind in (_evo_builtins.int,_evo_builtins.float))
+        or (expected=="fn" and _evo_builtins.callable(value))):
+        return
+    raise TypeError(f"{context}: expected {expected}, got {_evo_type_name(value)}")
+
+def _evo_typed(fn):
+    # Runtime checks cover direct, indirect, imported and standalone calls.
+    signature=_evo_inspect.signature(fn)
+    @_evo_functools.wraps(fn)
+    def checked(*args,**kwargs):
+        bound=signature.bind(*args,**kwargs)
+        bound.apply_defaults()
+        for name,value in bound.arguments.items():
+            kind=signature.parameters[name].annotation
+            if kind is not _evo_inspect.Parameter.empty:
+                _evo_type_check(value,kind,f"{fn.__name__} argument {name}")
+        result=fn(*args,**kwargs)
+        kind=signature.return_annotation
+        if kind is not _evo_inspect.Signature.empty:
+            _evo_type_check(result,kind,f"{fn.__name__} return")
+        return result
+    return checked
+
+def _evo_exception_text(exc):
+    return _evo_builtins.str(exc)
+
+def _evo_assert_fail(line,message):
+    raise EvoAssertion(f"Line {line}: assertion failed: {message}")
+
+def _evo_throws(action,line,description):
+    try:
+        action()
+    except _evo_Exception:
+        return
+    raise EvoAssertion(f"Line {line}: expected an error: {description}")
+
+def _evo_recover(action,fallback):
+    try:return action()
+    except _evo_Exception:return fallback()
+
 
 def _evo_iter(value):
     if isinstance(value, bool):
@@ -93,6 +155,38 @@ def _evo_flat(values):
         else:
             result.append(value)
     return result
+
+# Standard collection utilities: eager, ordered results and explicit callbacks.
+def fold(values,initial,fn):
+    if not _evo_builtins.callable(fn):raise EvoError("fold requires a callable")
+    acc=initial
+    for value in values:acc=fn(acc,value)
+    return acc
+
+def chunks(values,size):
+    if _evo_builtins.type(size) is not _evo_builtins.int or size<=0:
+        raise EvoError("chunks size must be a positive integer")
+    result=[];batch=[]
+    for value in values:
+        batch.append(value)
+        if _evo_builtins.len(batch)==size:
+            result.append(batch);batch=[]
+    if batch:result.append(batch)
+    return result
+
+def partition(values,fn):
+    if not _evo_builtins.callable(fn):raise EvoError("partition requires a callable")
+    yes=[];no=[]
+    for value in values:(yes if fn(value) else no).append(value)
+    return [yes,no]
+
+def clamp(value,low,high):
+    for x in (value,low,high):
+        kind=_evo_builtins.type(x)
+        if kind not in (_evo_builtins.int,_evo_builtins.float) or not (kind is _evo_builtins.int or _evo_isfinite(x)):
+            raise EvoError("clamp requires finite numbers, not booleans")
+    if low>high:raise EvoError("clamp lower bound exceeds upper bound")
+    return low if value<low else high if value>high else value
 
 def _evo_number(value):
     kind=_evo_builtins.type(value)
@@ -182,6 +276,132 @@ class _Json:
     parse = staticmethod(_json.loads)
     stringify = staticmethod(lambda x: _json.dumps(x, ensure_ascii=False))
 json = _Json()
+def _evo_delimiter(sep):
+    if not _evo_builtins.isinstance(sep,_evo_builtins.str) or _evo_builtins.len(sep)!=1 or sep in '\r\n"\0':
+        raise EvoError("CSV delimiter must be one character other than quote, newline or NUL")
+    return sep
+
+def _evo_columns(columns):
+    if not _evo_builtins.isinstance(columns,_evo_builtins.list) or not columns:
+        raise EvoError("CSV columns must be a nonempty list")
+    if _evo_builtins.any(not _evo_builtins.isinstance(x,_evo_builtins.str) or not x for x in columns):
+        raise EvoError("CSV column names must be nonempty strings")
+    if _evo_builtins.len(_evo_builtins.set(columns))!=_evo_builtins.len(columns):
+        raise EvoError("CSV column names must be unique")
+    return columns
+
+def _evo_csv_parse(text,sep=","):
+    sep=_evo_delimiter(sep)
+    if not _evo_builtins.isinstance(text,_evo_builtins.str):
+        raise EvoError("CSV input must be text")
+    try:
+        reader=_evo_csvlib.reader(_evo_io.StringIO(text.removeprefix("\ufeff"),newline=""),delimiter=sep,strict=True)
+        headers=None
+        rows=[]
+        for values in reader:
+            if not values:continue
+            if headers is None:
+                headers=_evo_columns(values)
+            else:
+                if _evo_builtins.len(values)!=_evo_builtins.len(headers):
+                    raise EvoError(f"CSV row ending on line {reader.line_num} has the wrong number of fields")
+                rows.append(_evo_builtins.dict(_evo_builtins.zip(headers,values)))
+        return rows
+    except _evo_csvlib.Error as exc:
+        raise EvoError(f"CSV: {exc}") from exc
+
+def _evo_csv_cell(value):
+    kind=_evo_builtins.type(value)
+    if value is None:return ""
+    if kind is _evo_builtins.bool:return "true" if value else "false"
+    if kind is _evo_builtins.str:return value
+    if kind is _evo_builtins.int or (kind is _evo_builtins.float and _evo_isfinite(value)):
+        return _evo_builtins.str(value)
+    raise EvoError("CSV cells must be strings, finite numbers, booleans or null")
+
+def _evo_csv_stringify(rows,columns=None,sep=","):
+    sep=_evo_delimiter(sep)
+    if not _evo_builtins.isinstance(rows,_evo_builtins.list):
+        raise EvoError("CSV rows must be a list of maps")
+    if columns is None:
+        if not rows:return ""
+        if not _evo_builtins.isinstance(rows[0],_evo_builtins.dict):raise EvoError("CSV rows must be maps")
+        columns=_evo_builtins.list(rows[0])
+    columns=_evo_columns(columns)
+    keys=_evo_builtins.set(columns)
+    buffer=_evo_io.StringIO(newline="")
+    writer=_evo_csvlib.writer(buffer,delimiter=sep,lineterminator="\r\n")
+    try:
+        writer.writerow(columns)
+        for row in rows:
+            if not _evo_builtins.isinstance(row,_evo_builtins.dict) or _evo_builtins.set(row)!=keys:
+                raise EvoError("CSV row columns must match the header")
+            writer.writerow([_evo_csv_cell(row[col]) for col in columns])
+        return buffer.getvalue()
+    except _evo_csvlib.Error as exc:
+        raise EvoError(f"CSV: {exc}") from exc
+
+class _evo_Csv:
+    parse=staticmethod(_evo_csv_parse)
+    stringify=staticmethod(_evo_csv_stringify)
+    @staticmethod
+    def read(path,sep=","):
+        return _evo_csv_parse(_evo_Path(path).read_bytes().decode("utf-8"),sep)
+    @staticmethod
+    def write(path,rows,columns=None,sep=","):
+        data=_evo_csv_stringify(rows,columns,sep)
+        _evo_Path(path).write_bytes(data.encode("utf-8"))
+
+csv=_evo_Csv()
+
+def _evo_regex_compile(text,pattern):
+    if not _evo_builtins.isinstance(text,_evo_builtins.str) or not _evo_builtins.isinstance(pattern,_evo_builtins.str):
+        raise EvoError("regex text and pattern must be strings")
+    try:return _evo_re.compile(pattern)
+    except _evo_re.error as exc:raise EvoError(f"Regex: {exc}") from exc
+
+def _evo_regex_test(text,pattern):
+    return _evo_regex_compile(text,pattern).search(text) is not None
+
+class _evo_Rx:
+    @staticmethod
+    def scan(text,pattern):
+        return [match.group(0) for match in _evo_regex_compile(text,pattern).finditer(text)]
+    @staticmethod
+    def replace(text,pattern,replacement):
+        if not _evo_builtins.isinstance(replacement,_evo_builtins.str):
+            raise EvoError("regex replacement must be a string")
+        return _evo_regex_compile(text,pattern).sub(lambda match:replacement,text)
+
+rx=_evo_Rx()
+class _evo_Module:
+    def __init__(self,exports):self._evo_exports=exports
+    def __getitem__(self,key):return self._evo_exports[key]
+    def __getattr__(self,key):
+        try:return self._evo_exports[key]
+        except KeyError:raise AttributeError(f"module does not export {key!r}") from None
+
+def _evo_module_loader(graph,scope):
+    base=scope.copy()
+    cache={}
+    loading=_evo_builtins.set()
+    def load(name):
+        if name in cache:return cache[name]
+        if name in loading:raise EvoError(f"circular module import: {name}")
+        if name not in graph:raise EvoError(f"unknown local module: {name}")
+        loading.add(name)
+        body,filename,exports=graph[name]
+        namespace=base.copy()
+        namespace["__name__"]=name
+        namespace["_evo_import"]=load
+        try:
+            _evo_builtins.exec(_evo_builtins.compile(body,filename,"exec"),namespace)
+            module=_evo_Module({key:namespace[key] for key in exports if key in namespace})
+            cache[name]=module
+            return module
+        finally:loading.remove(name)
+    return load
+
 def _evo_raise(value): raise EvoError(str(value))
 def _evo_text(value):
     if value is None: return "null"

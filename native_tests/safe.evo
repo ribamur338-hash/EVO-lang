@@ -1,0 +1,13 @@
+fn number(s)=>int(s)!?0
+
+test valid_conversion:
+    assert number("12")==12
+
+test invalid_conversion:
+    assert number("bad")==0
+
+test error_detection:
+    throws int("bad")
+
+test lazy_fallback:
+    assert (int("12")!?(1/0))==12

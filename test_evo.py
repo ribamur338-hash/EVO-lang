@@ -227,4 +227,313 @@ class Tests(unittest.TestCase):
             self.assertEqual(_evo_transpose(_evo_transpose(a)),a)
             self.assertEqual(_evo_mul(a,2),[[2*x for x in r] for r in a])
         with self.assertRaises(RuntimeError):_evo_matmul([[1,2]],[[1,2]])
+    def test_regex(self):
+        self.assertEqual(run('print "abc123"~"[0-9]+"\nprint not ("abc"~"[0-9]+")\nprint "x"~"x" and true\nprint rx.scan("a12 b34","([0-9]+)")\nprint rx.scan("ab","")\nprint rx.scan("abc","[0-9]+")'), "true\ntrue\ntrue\n['12', '34']\n['', '', '']\n[]\n")
+        self.assertEqual(run('print rx.replace("a12 b34","[0-9]+","$1")\nprint rx.replace("abc","[0-9]+","#")'), 'a$1 b$1\nabc\n')
+        for s in ('print "a"~"["','print rx.scan("a","[")','print rx.replace("a","[","x")','print 1~"1"','print rx.replace("a","a",1)'):
+            with self.subTest(s=s),self.assertRaises(RuntimeError):run(s)
+        with self.assertRaises(evo.EvoSyntax):evo.transpile('print "a"~"a"==true')
+    def test_csv_parse(self):
+        import json
+        self.assertEqual(json.loads(run('print json.stringify(csv.parse("name,age\\nAna,25\\nLuis,30"))')), [{"name":"Ana","age":"25"},{"name":"Luis","age":"30"}])
+        from evo_runtime import csv
+        self.assertEqual(csv.parse('\ufeffname;note\r\nAna;"a; b\r\nc"\r\nLuis;"say ""hi"""\r\n',";"),[{"name":"Ana","note":"a; b\r\nc"},{"name":"Luis","note":'say "hi"'}])
+        self.assertEqual(csv.parse("name,age\r\n\r\n"),[])
+        self.assertEqual(csv.parse(""),[])
+        self.assertEqual(csv.parse('a\r\n""\r\n'),[{"a":""}])
+        for malformed in ('a,a\n1,2','a,\n1,2','a,b\n1','a\n1,2','a\n"unterminated'):
+            with self.subTest(malformed=malformed),self.assertRaises(RuntimeError):csv.parse(malformed)
+        for sep in ('','xx','"','\n','\0'):
+            with self.subTest(sep=sep),self.assertRaises(RuntimeError):csv.parse('a,b',sep)
+    def test_csv_stringify(self):
+        from evo_runtime import csv
+        rows=[{"name":"Ana","note":'x,y\r\nz'},{"name":"Luis","note":'say "hi"'}]
+        self.assertEqual(csv.stringify(rows),'name,note\r\nAna,"x,y\r\nz"\r\nLuis,"say ""hi"""\r\n')
+        self.assertEqual(csv.parse(csv.stringify(rows)),rows)
+        self.assertEqual(csv.stringify([],["name","age"],";"),"name;age\r\n")
+        self.assertEqual(csv.stringify([]),"")
+        self.assertEqual(csv.parse(csv.stringify([{"a":1,"b":True,"c":None,"d":1.5}])),[{"a":"1","b":"true","c":"","d":"1.5"}])
+        for rows,cols in (([{"a":1},{"b":2}],None),([{"a":[] }],None),([{"a":1}],["a","a"]),([{"a":1}],["b"])):
+            with self.subTest(rows=rows,cols=cols),self.assertRaises(RuntimeError):csv.stringify(rows,cols)
+    def test_csv_files(self):
+        from evo_runtime import csv
+        with tempfile.TemporaryDirectory() as temp:
+            path=Path(temp)/"rows.csv"
+            rows=[{"name":"Álvaro","note":"x\ry\r\nz"}]
+            csv.write(path,rows)
+            self.assertEqual(csv.read(path),rows)
+            before=path.read_bytes()
+            with self.assertRaises(RuntimeError):csv.write(path,[{"x":[]}])
+            self.assertEqual(path.read_bytes(),before)
+            path.write_bytes(b"\xef\xbb\xbf"+before)
+            self.assertEqual(csv.read(path),rows)
+    def test_text_standalone(self):
+        with tempfile.TemporaryDirectory() as temp:
+            path=Path(temp)/"program.evo"
+            output=Path(temp)/"program.py"
+            source='rows=csv.parse("a\\n1")\nprint rows\nprint "a1"~"[0-9]+"\nprint rx.scan("a1","[0-9]+")\nprint json.stringify(csv.stringify(rows))'
+            path.write_text(source,encoding="utf-8")
+            compiled=subprocess.run([sys.executable,str(ROOT/"evo.py"),"compile",str(path),"-o",str(output)],capture_output=True,text=True)
+            self.assertEqual(compiled.returncode,0,compiled.stderr)
+            result=subprocess.run([sys.executable,"-I",str(output)],cwd=temp,capture_output=True,text=True)
+            self.assertEqual(result.returncode,0,result.stderr)
+            self.assertEqual(result.stdout,run(source))
+            for invalid in ('print "a"~"["','print csv.parse("a,b\\n1")'):
+                path.write_text(invalid,encoding="utf-8")
+                result=subprocess.run([sys.executable,str(ROOT/"evo.py"),"run",str(path)],capture_output=True,text=True)
+                self.assertEqual(result.returncode,1)
+                self.assertTrue(result.stderr.startswith("EVO:"),result.stderr)
+                self.assertNotIn("Traceback",result.stderr)
+    def test_recover(self):
+        self.assertEqual(run('print int("bad")!?0\nprint int("12")!?(1/0)\nprint null!?5\nprint false!?5\nprint 0!?5\nprint int("bad")!?1+2\nprint int("x")!?int("y")!?7\nprint ["1","bad","2"].map(int(it)!?0)'), '0\n12\nnull\nfalse\n0\n3\n7\n[1, 0, 2]\n')
+        self.assertEqual(run('calls=[]\nfn f():\n    calls.append(1)\n    return 3\nprint f()!?f()\nprint calls'), '3\n[1]\n')
+        with self.assertRaises(ZeroDivisionError):run('print int("bad")!?(1/0)')
+        from evo_runtime import _evo_recover
+        def stop():raise SystemExit(4)
+        with self.assertRaises(SystemExit):_evo_recover(stop,lambda:0)
+    def test_try_catch_finally(self):
+        self.assertEqual(run('try:\n    raise "bad"\ncatch e:\n    print e\nfinally:\n    print "done"\nprint e'), 'bad\ndone\nbad\n')
+        self.assertEqual(run('try:\n    print 1\ncatch:\n    print 2\nfinally:\n    print 3'), '1\n3\n')
+        self.assertEqual(run('fn f():\n    try:\n        return 2\n    finally:\n        print "cleanup"\nprint f()'), 'cleanup\n2\n')
+        with self.assertRaises(ValueError):run('try:\n    int("bad")\nfinally:\n    x=1')
+        with self.assertRaises(ZeroDivisionError):run('try:\n    raise "bad"\ncatch:\n    print 1/0')
+    def test_assert_and_throws(self):
+        from evo_runtime import EvoAssertion
+        self.assertEqual(run('assert true, 1/0\nthrows 1/0\nthrows int("x")\nprint 9'), '9\n')
+        with self.assertRaisesRegex(EvoAssertion,'Line 2: assertion failed: mismatch'):
+            run('# comment\nassert 1==2,"mismatch"')
+        with self.assertRaisesRegex(EvoAssertion,'expected an error'):
+            run('throws 1+2')
+    def test_native_test_runner(self):
+        source='fn double(x)=>x*2\ntest good:\n    assert double(2)==4\ntest bad:\n    assert false,"broken"\ntest later:\n    throws 1/0'
+        self.assertEqual(run(source),'')
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            self.assertEqual(evo.run_tests(source),1)
+        self.assertEqual(out.getvalue(),'PASS good\nFAIL bad: Line 5: assertion failed: broken\nPASS later\n2/3 tests passed.\n')
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            self.assertEqual(evo.run_tests('test ok:\n    assert true'),0)
+        self.assertIn('1/1 tests passed.',out.getvalue())
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            self.assertEqual(evo.run_tests('x=1'),1)
+        self.assertIn('No EVO tests found.',out.getvalue())
+    def test_reliability_syntax(self):
+        for source in ('try:\n    print 1','catch:\n    print 1','finally:\n    print 1','try:\n    print 1\ncatch:\n    print 2\ncatch:\n    print 3','try:\n    print 1\ncatch a b:\n    print 2','if true:\n    test nested:\n        assert true','test a:\n    assert true\ntest a:\n    assert true','test a:\n    print @','assert','assert true,1,2','throws'):
+            with self.subTest(source=source),self.assertRaises(evo.EvoSyntax):evo.transpile(source)
+    def test_reliability_cli(self):
+        with tempfile.TemporaryDirectory() as temp:
+            path=Path(temp)/"program.evo"
+            output=Path(temp)/"program.py"
+            source='fn safe(x)=>int(x)!?0\nprint safe("bad")\ntest bad:\n    assert false'
+            path.write_text(source,encoding="utf-8")
+            check=subprocess.run([sys.executable,str(ROOT/"evo.py"),"check",str(path)],capture_output=True,text=True)
+            self.assertEqual(check.returncode,0,check.stderr)
+            test=subprocess.run([sys.executable,str(ROOT/"evo.py"),"test",str(path)],capture_output=True,text=True)
+            self.assertEqual(test.returncode,1)
+            self.assertIn("FAIL bad: Line 4:",test.stdout)
+            compiled=subprocess.run([sys.executable,str(ROOT/"evo.py"),"compile",str(path),"-o",str(output)],capture_output=True,text=True)
+            self.assertEqual(compiled.returncode,0,compiled.stderr)
+            result=subprocess.run([sys.executable,"-I",str(output)],cwd=temp,capture_output=True,text=True)
+            self.assertEqual(result.returncode,0,result.stderr)
+            self.assertEqual(result.stdout,"0\n")
+            path.write_text('# comment\nfn bad():\n    print 1/0\n\nbad()',encoding="utf-8")
+            result=subprocess.run([sys.executable,str(ROOT/"evo.py"),"run",str(path)],capture_output=True,text=True)
+            self.assertEqual(result.returncode,1)
+            self.assertIn("EVO: Line 3: division by zero",result.stderr)
+            self.assertNotIn("Traceback",result.stderr)
+    def test_indexed_writes(self):
+        self.assertEqual(run('xs=[1,2]\nxs[0]++\nxs[-1]*=3\nxs[1]--\nm={"a":xs}\nm["a"][0]+=4\nm["b"]=8\nprint json.stringify(m)'), '{"a": [6, 5], "b": 8}\n')
+        self.assertEqual(run('calls=[]\nfn idx():\n    calls.append(0)\n    return 0\nxs=[2]\nxs[idx()]+=3\nprint xs\nprint calls'), '[5]\n[0]\n')
+        for src in ('xs[0:1]=[]','f()[0]=1','x.y=1','xs[0]++2','xs[]=2'):
+            with self.subTest(src=src),self.assertRaises(evo.EvoSyntax):evo.transpile(src)
+        with self.assertRaises(IndexError):run('xs=[]\nxs[0]=1')
+        with self.assertRaises(KeyError):run('m={}\nm["a"]++')
+    def module_command(self,root,command,*args):
+        return subprocess.run([sys.executable,str(ROOT/'evo.py'),command,str(root/'main.evo'),*args],cwd=root,capture_output=True,text=True)
+    def test_local_modules(self):
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d)
+            (root/'shared.evo').write_text('print "loaded"\n_private=4\ndata=[1]\nfn twice(x)=>x*2\nfn sum(x)=>x+7')
+            (root/'middle.evo').write_text('import shared as s\nfn f(x)=>s.twice(x)')
+            (root/'main.evo').write_text('import middle\nimport shared as a\nimport shared as b\na.data.append(3)\nprint middle.f(5)\nprint b.data\nprint a["sum"](2)\nprint a._private!?0\nprint middle.s!?0')
+            check=self.module_command(root,'check')
+            self.assertEqual(check.stdout,'Valid EVO syntax\n')
+            result=self.module_command(root,'run')
+            self.assertEqual(result.returncode,0,result.stderr)
+            self.assertEqual(result.stdout,'loaded\n10\n[1, 3]\n9\n0\n0\n')
+            output=root/'standalone.py'
+            result=self.module_command(root,'compile','-o',str(output))
+            self.assertEqual(result.returncode,0,result.stderr)
+            for path in root.glob('*.evo'):path.unlink()
+            result=subprocess.run([sys.executable,'-I',str(output)],cwd=root,capture_output=True,text=True)
+            self.assertEqual(result.returncode,0,result.stderr)
+            self.assertEqual(result.stdout,'loaded\n10\n[1, 3]\n9\n0\n0\n')
+    def test_module_errors(self):
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d)
+            main=root/'main.evo';module=root/'helper.evo'
+            main.write_text('import helper\nprint helper.f()')
+            self.assertIn('cannot read local module helper.evo',self.module_command(root,'check').stderr)
+            module.write_text('import main')
+            self.assertIn('circular import',self.module_command(root,'check').stderr)
+            module.write_text('print @')
+            self.assertIn('helper.evo: Line 1',self.module_command(root,'check').stderr)
+            module.write_text('# comment\nfn f()=>1/0')
+            self.assertIn('helper.evo: Line 2: division by zero',self.module_command(root,'run').stderr)
+            module.write_text('fn f()=>2')
+            main.write_text('import helper\nprint 1/0')
+            self.assertIn('EVO: Line 2: division by zero',self.module_command(root,'run').stderr)
+            main.write_text('if true:\n    import helper')
+            self.assertIn('top level',self.module_command(root,'check').stderr)
+    def test_math_alias(self):
+        self.assertEqual(run('import math as m\nprint m.sqrt(9)'), '3.0\n')
+    def test_arrow_functions(self):
+        self.assertEqual(run('fn apply(f,x)=>f(x)\nprint apply(x=>x*2,3)\nf=(a,b)=>a-b\nprint f(8,3)\ng=()=>7\nprint g()\nprint (x=>x+1)(5)'), '6\n5\n7\n6\n')
+        self.assertEqual(run('fn maker(n)=>x=>x+n\nf=maker(3)\nprint f(4)\nprint [1,2].map(f(it))\nprint (x=>x>0?1:0)(-2)\nprint (x=>y=>x*y)(3)(4)'), '7\n[4, 5]\n0\n12\n')
+        self.assertEqual(run('fs=[x=>x+1,x=>x*2]\nprint fs[0](5)\nprint fs[1](5)\nm={"f":x=>x+2}\nprint m["f"](3)'), '6\n10\n5\n')
+    def test_default_parameters(self):
+        self.assertEqual(run('fn f(a,b=abs(-3),c=2)=>a+b*c\nprint f(1)\nprint f(1,4)\nprint f(1,4,5)\nfn g(x=[1,2]):\n    return x.len\nprint g()'), '7\n9\n21\n2\n')
+        self.assertEqual(run('calls=[]\nfn make():\n    calls.append(1)\n    return 3\nfn f(x=make())=>x\nprint f()\nprint f(9)\nprint f()\nprint calls'), '3\n9\n3\n[1]\n')
+        self.assertEqual(run('fn apply(f=x=>x+1)=>f(5)\nprint apply()\nfn push(xs=[]):\n    xs.append(1)\n    return xs.len\nprint push()\nprint push()'), '6\n1\n2\n')
+        with self.assertRaises(TypeError):run('fn f(x=1)=>x\nf(1,2)')
+    def test_invalid_function_syntax(self):
+        for src in ('fn f(a=1,b)=>a','fn f(a,a=2)=>a','fn f(a=)=>a','fn f(a,,b)=>a','fn f(a=1+)=>a','x=(a,a)=>a','x=(a=1)=>a','x=it=>it','x=(1)=>1','x=a=>','x=1+a=>a','x=(a,b=>a'):
+            with self.subTest(src=src),self.assertRaises(evo.EvoSyntax):evo.transpile(src)
+    def test_fold_partition(self):
+        self.assertEqual(run('print fold(1..5,1,(a,x)=>a*x)\nprint fold([],9,(a,x)=>a+x)\nprint fold([1,2,3],0,(a,x)=>a-x)\nprint partition([1,2,3,4],x=>x%2==0)\nprint partition([],x=>true)'), '24\n9\n-6\n[[2, 4], [1, 3]]\n[[], []]\n')
+        self.assertEqual(run('calls=[]\nfn pred(x):\n    calls.append(x)\n    return x>0\nprint partition([1,-1,0],pred)\nprint calls'), '[[1], [-1, 0]]\n[1, -1, 0]\n')
+        for src in ('fold([],0,5)','partition([],null)','fold([1],0,(a,x)=>1/0)','partition([1],x=>1/0)'):
+            with self.subTest(src=src),self.assertRaises(Exception):run(src)
+    def test_chunks_clamp(self):
+        self.assertEqual(run('print chunks(0..5,2)\nprint chunks([],2)\nprint chunks("abc",2)\nprint chunks([1,2],8)\nprint [ -3,4,20 ].map(clamp(it,0,10))'), "[[0, 1], [2, 3], [4]]\n[]\n[['a', 'b'], ['c']]\n[[1, 2]]\n[0, 4, 10]\n")
+        for src in ('chunks([],0)','chunks([],-1)','chunks([],true)','chunks([],2.0)','clamp(0,3,2)','clamp(true,0,1)','clamp("x",0,1)','clamp(float("inf"),0,1)'):
+            with self.subTest(src=src),self.assertRaises(RuntimeError):run(src)
+    def test_function_standalone(self):
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d)
+            (root/'lib.evo').write_text('fn scale(n=2)=>x=>x*n')
+            (root/'main.evo').write_text('import lib\nprint fold([1,2,3].map(lib.scale()(it)),0,(a,x)=>a+x)')
+            output=root/'standalone.py'
+            result=self.module_command(root,'compile','-o',str(output))
+            self.assertEqual(result.returncode,0,result.stderr)
+            for path in root.glob('*.evo'):path.unlink()
+            result=subprocess.run([sys.executable,'-I',str(output)],cwd=root,capture_output=True,text=True)
+            self.assertEqual(result.returncode,0,result.stderr)
+            self.assertEqual(result.stdout,'12\n')
+    def test_typed_functions(self):
+        self.assertEqual(run('fn int add(int x,int y=2)=>x+y\nprint add(4)\nprint add(4,5)\nfn num scale(num x)=>x*2\nprint scale(2.5)\nfn fn make(int n)=>x=>x*n\nprint make(3)(4)'), '6\n9\n5.0\n12\n')
+        self.assertEqual(run('fn list a(list x)=>x\nprint a([1])\nfn map b(map x)=>x\nprint b({"x":2})\nfn bool c(bool x)=>x\nprint c(true)\nfn null d():\n    return\nprint d()\nfn any e(any x)=>x\nprint e("ok")'), "[1]\n{'x': 2}\ntrue\nnull\nok\n")
+        for src in ('fn int f(int x)=>x\nf(true)','fn str f(x)=>x\nf(2)','fn float f(float x)=>x\nf(2)','fn num f(num x)=>x\nf(false)','fn int f(int x="bad")=>x\nf()','fn int f():\n    x=1\nf()','fn fn f()=>1\nf()'):
+            with self.subTest(src=src),self.assertRaises(TypeError):run(src)
+        self.assertEqual(run('fn int f(int x)=>x\ng=f\nprint g("bad")!?7'), '7\n')
+    def test_typed_syntax(self):
+        for src in ('fn unknown f(x)=>x','fn f(unknown x)=>x','fn f(int x,int x)=>x','fn f(int x=1,int y)=>x','fn f(int)=>int','f=(int x)=>x'):
+            if src=='fn f(int)=>int':
+                evo.transpile(src) # existing identifier remains legal
+            else:
+                with self.subTest(src=src),self.assertRaises(evo.EvoSyntax):evo.transpile(src)
+    def test_static_diagnostics(self):
+        source='fn int add(int a,int b=2)=>a+b\nx="hello"\nprint add(x)\nprint add()\nfn str bad()=>3\nfn test_default(int x="bad")=>x\nprint 1+"x"'
+        errors=evo.lint_source(source)
+        self.assertEqual([(x['line'],x['code']) for x in errors],[(3,'E101'),(4,'E102'),(5,'E103'),(6,'E104'),(7,'E105')])
+        self.assertIn('expected int, got str',errors[0]['message'])
+        self.assertEqual(evo.lint_source('fn int f(int x)=>x\na=2+3\nprint f(a)\nprint f("bad")!?0\nthrows f("bad")\nfn int never():\n    raise "bad"'),[])
+        self.assertEqual(evo.lint_source('fn int f(int x)=>x\na="bad"\nif true:\n    a=1\nprint f(a)'),[])
+        self.assertEqual(evo.lint_source('fn num f(num a)=>a\nfn int g(int a)=>a\nprint g(f(1))'),[])
+        self.assertEqual(evo.lint_source('fn int f():\n    x=1')[0]['code'],'E103')
+    def test_lint_cli_modules(self):
+        import json
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d)
+            (root/'lib.evo').write_text('fn int f(int x)=>x\nprint f("bad")')
+            (root/'main.evo').write_text('import lib\nprint "must not run"')
+            result=self.module_command(root,'lint','--json')
+            self.assertEqual(result.returncode,1,result.stderr)
+            errors=json.loads(result.stdout)
+            self.assertEqual([(x['file'],x['line'],x['code']) for x in errors],[('lib.evo',2,'E101')])
+            self.assertEqual(self.module_command(root,'check').returncode,0)
+    def test_typed_standalone(self):
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d)
+            (root/'lib.evo').write_text('fn int twice(int x)=>x*2')
+            (root/'main.evo').write_text('import lib\nprint lib.twice(3)\nprint lib.twice(false)!?9')
+            output=root/'standalone.py'
+            result=self.module_command(root,'compile','-o',str(output))
+            self.assertEqual(result.returncode,0,result.stderr)
+            for path in root.glob('*.evo'):path.unlink()
+            result=subprocess.run([sys.executable,'-I',str(output)],cwd=root,capture_output=True,text=True)
+            self.assertEqual(result.returncode,0,result.stderr)
+            self.assertEqual(result.stdout,'6\n9\n')
+    def test_literal_optimization(self):
+        source='print true?1:1/0\nprint false and 1/0\nprint true or 1/0\nprint true and 5\nprint false or 7'
+        self.assertEqual(run(source),'1\nfalse\ntrue\n5\n7\n')
+        generated=evo.transpile(source)
+        self.assertNotIn('1 / 0',generated)
+        self.assertEqual(run('calls=[]\nfn f():\n    calls.append(1)\n    return 3\nprint true?f():f()\nprint calls'), '3\n[1]\n')
+    def test_cross_module_types(self):
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d);main=root/'main.evo'
+            (root/'base.evo').write_text('fn int twice(int x)=>x*2\nrate=2\n_private=4')
+            (root/'middle.evo').write_text('import base as b\nfn int calc(int x)=>b.twice(x)\nfn str bad()=>b.twice(1)')
+            source='import middle as m\nimport base as b\nfn int take(int x)=>x\nprint m.calc("bad")\nprint m.calc()\nprint b["twice"](false)\nprint take(b.rate)\nprint b._private'
+            errors=evo.lint_source(source,main)
+            self.assertEqual([(x['line'],x['code']) for x in errors if x['file']==str(main)],[(4,'E101'),(5,'E102'),(6,'E101'),(8,'E106')])
+            self.assertEqual([(x['line'],x['code']) for x in errors if x['file']=='middle.evo'],[(3,'E103')])
+            # A stable module alias is visible inside a function; a rebinding
+            # or local shadow prevents that speculative global inference.
+            for src in ('import base as b\nfn f(b)=>b.twice("bad")',
+                        'import base as b\nfn f()=>b.twice("bad")\nb=1',
+                        'import base as b\nfn f():\n    b=1\n    return b.twice("bad")'):
+                self.assertEqual(evo.lint_source(src,main),[])
+            self.assertEqual(evo.lint_source('import base as b\nfn f()=>b.twice("bad")',main)[0]['code'],'E101')
+    def test_module_repair_preview_apply(self):
+        import json
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d);main=root/'main.evo'
+            (root/'lib.evo').write_text('fn int total(int x)=>x*2')
+            before=b'\xef\xbb\xbfimport lib as p\r\nprint p.ttoal(3) # p.ttoal\r\nprint "p.ttoal"\r\n'
+            main.write_bytes(before)
+            report=self.module_command(root,'lint','--json')
+            issue=json.loads(report.stdout)[0]
+            self.assertEqual(issue['code'],'E106')
+            self.assertEqual(issue['edit'],{'receiver':'p','old':'ttoal','new':'total'})
+            preview=self.module_command(root,'fix')
+            self.assertEqual(preview.returncode,0,preview.stderr)
+            self.assertIn('print p.total(3) # p.ttoal',preview.stdout)
+            self.assertEqual(main.read_bytes(),before)
+            applied=self.module_command(root,'fix','--apply')
+            self.assertEqual(applied.returncode,0,applied.stderr)
+            self.assertEqual(main.read_bytes(),before.replace(b'print p.ttoal(3)',b'print p.total(3)'))
+            self.assertEqual(self.module_command(root,'run').stdout,'6\np.ttoal\n')
+            self.assertEqual(self.module_command(root,'lint').returncode,0)
+    def test_repair_rejects_ambiguous_or_new_errors(self):
+        import evo_repair
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d);main=root/'main.evo'
+            (root/'lib.evo').write_text('fn int total(int x)=>x*2\nfn int teat(int x)=>x\nfn int tent(int x)=>x\nfn int sum(int x)=>x')
+            for source in ('import lib as p\nprint p.ttoal("bad")',
+                           'import lib as p\nprint p.text(2)',
+                           'import lib as p\nprint p.ttoal(2),p.ttoal(3)',
+                           'import lib as p\nprint p["ttoal"](2)',
+                           'import lib as p\nprint p.sums(2)'):
+                with self.subTest(source=source):
+                    result=evo_repair.plan(source,main)
+                    self.assertEqual(result['source'],source)
+                    self.assertFalse(result['accepted'])
+                    self.assertTrue(result['remaining'])
+            # Dependency repairs require explicit selection of that file.
+            (root/'middle.evo').write_text('import lib as p\nprint p.ttoal(1)')
+            source='import middle'
+            self.assertFalse(evo_repair.plan(source,main)['accepted'])
+    def test_repair_multiple_lines_and_no_execution(self):
+        import evo_repair
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d);main=root/'main.evo'
+            (root/'lib.evo').write_text('fn int total(int x)=>x*2\nprint "not executed"')
+            source='import lib as p\nprint p.totla(1)\nprint p.totl(2)'
+            with contextlib.redirect_stdout(io.StringIO()) as out:
+                result=evo_repair.plan(source,main)
+            self.assertEqual(out.getvalue(),'')
+            self.assertEqual(len(result['accepted']),2)
+            self.assertEqual(result['remaining'],[])
+            self.assertEqual(result['source'],'import lib as p\nprint p.total(1)\nprint p.total(2)')
 if __name__=="__main__":unittest.main()

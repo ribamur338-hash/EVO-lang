@@ -1,0 +1,7 @@
+fn num price(num cost,int qty=1)=>cost*qty
+fn str label(str name)=>"Item: "+name
+fn fn multiplier(int n)=>x=>x*n
+print price(2.5,4)
+print label("tea")
+print multiplier(3)(5)
+print price("bad")!?0

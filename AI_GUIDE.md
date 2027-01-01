@@ -1,4 +1,4 @@
-# EVO 0.6 — coding-agent language guide
+# EVO 0.12 — coding-agent language guide
 
 ## Contract
 
@@ -10,7 +10,7 @@ Write only the implemented syntax listed below. Use the smallest clear, correct 
 - Indent blocks with four spaces (other consistent space indent widths are accepted); no tabs. End block headers with a colon. Newlines separate statements. No semicolons or multiline expressions.
 - Comments start with `#`. Strings use single or double quotes and Python-style literal escapes. Use `+` for concatenation of strings, not interpolation.
 - Integers use Python arbitrary-precision integers; floats use Python floating-point; literal overflow is rejected. Boolean literals: `true`, `false`; absent value: `null`.
-- Reserved: fn, print, null, true, false, and, or, not, if, else, elif, for, in, while, break, continue, return, raise, import, it, const. Python reserved words are also disallowed as identifiers. Names starting with two underscores or `_evo_` are disallowed.
+- Reserved: fn, print, null, true, false, and, or, not, if, else, elif, for, in, while, break, continue, return, raise, import, it, const, try, catch, finally, assert, throws, test. Python reserved words are also disallowed as identifiers. Names starting with two underscores or `_evo_` are disallowed.
 - Chained comparisons are rejected; write `a<b and b<c`. Operators generally have Python semantics, with `..` and `?:` extensions. Boolean operators use Python short-circuit and truth-value behavior.
 
 ## Expressions
@@ -34,7 +34,38 @@ print x>0?1:0
 - Ternary `condition?yes:no` evaluates only the selected branch.
 - Indexing uses zero-based Python indices; negative indices and simple slices work.
 - Maps: strings/numbers and other Python-hashable keys. Lists and maps are mutable.
-- No assignment to a subscript or field in this release. Use `xs.append(x)` for appending.
+- Indexed targets support `=`, `+=`, `-=`, `*=`, `/=`, `++`, `--` on lists and maps (including nested subscripts), rooted at a variable name. For example, `m["a"][0]++`. Negative list indices work; map assignment may create a key, but augmented assignment requires an existing entry. Slice and field assignment are not supported. Use `xs.append(x)` for appending.
+
+## Local modules (0.9)
+
+In the same directory as the entry point, create `pricing.evo`:
+
+```evo
+rate=2
+fn cost(x)=>x*rate
+```
+
+Then in `main.evo`:
+
+```evo
+import pricing as p
+print p.cost(5)
+```
+
+Run `python evo.py run main.evo`. Local imports must be top-level and use a
+single identifier; file extensions, paths and dotted package names are not
+supported. The loader checks dependencies before execution and caches each
+module by name for that execution. Cycles are errors. Only direct top-level
+function and variable declarations whose names do not start with underscore
+are exported; imported aliases and test names are not exports. Assignments
+inside control-flow blocks alone do not declare exports. Access exports with
+`p.cost` or `p["cost"]`; use bracket access for names that overlap canonical
+EVO collection operations (for example `p["sum"](x)`). Module bindings are
+read-only, but exported lists/maps may be mutated through aliases. The
+`math` name remains reserved for the built-in Python math module. The compiler
+embeds the dependency graph into standalone output; no source files are
+needed to run that output. Native tests run only in the entry file, not its
+dependencies. Imports execute trusted code and are not isolation.
 
 ## Numeric arrays (0.6)
 
@@ -85,6 +116,30 @@ else:
 
 An integer as a for-loop iterable means 0 through n-1 (empty for n<=0). Ranges and ordinary iterables are also supported. Loop variables follow Python scope. Break and continue work inside loops.
 
+## Error recovery and native tests (0.8)
+
+```evo
+fn number(s)=>int(s)!?0
+
+try:
+    raise "invalid input"
+catch message:
+    print message
+finally:
+    print "done"
+
+test conversion:
+    assert number("12")==12
+    assert number("bad")==0
+    throws int("bad")
+```
+
+- `expression!?fallback` evaluates the left expression once; if it raises an ordinary exception, evaluate and return the fallback once. A successful null, false or zero is not an error. Fallback errors propagate; the operator catches exceptions, not null values. Precedence is below logical or and above ternary ?:, right-associative. Use it deliberately; a broad fallback can hide bugs.
+- `try:` requires a single optional `catch:` or `catch name:`, followed by an optional `finally:`; at least one handler is required. All ordinary Python exceptions are caught, not process-control exceptions such as KeyboardInterrupt/SystemExit. Named catch binds the text of the exception to a normal variable. `finally` executes even if an exception or return leaves the try body. No typed catches or try-else yet.
+- `assert condition` or `assert condition,message` checks truthiness. A false condition raises an EVO assertion error with original source line; optional message is evaluated only on failure. Assertions remain enabled even with Python optimization.
+- `throws expression` succeeds when evaluation raises an ordinary exception; raises an assertion error if it returns normally. It does not check the exception type.
+- `test name:` declares a unique top-level test. Run `python evo.py test path.evo` to execute all declared tests in source order. The runner reports each pass/fail, continues after ordinary failures, and exits nonzero if any fail or no tests exist. The program's top-level code executes once before the tests, so keep setup explicit and avoid unwanted side effects. Test functions have fresh locals but may share mutable global state. Running/compiling an ordinary program declares but does not execute test blocks; check validates their syntax. Uncaught runtime errors in the CLI identify the original EVO source line where available.
+
 ## Functions
 
 ```evo
@@ -94,9 +149,108 @@ fn abs_value(x):
         return -x
     return x
 print add(2,3)
+fn scale(n=2)=>x=>x*n
+double=scale()
+print double(5)
+fn apply(f,x)=>f(x)
+print apply(x=>x+1,4)
 ```
 
-Function declarations support positional parameter names and a single expression after `=>`, or an indented statement suite with return. No default parameters, keyword arguments, annotations or forward declarations. Names use Python-style lexical scopes; no explicit global/nonlocal declarations. Names can be reassigned like Python. No static typing or const semantics yet. Avoid shadowing standard library names.
+Function declarations support positional parameter names, trailing defaults and a single expression after `=>`, or an indented statement suite with return. Defaults are evaluated once, left to right, at definition time; mutable defaults are shared between invocations. Prefer immutable defaults, or use null and allocate a new list/map in the body. Required parameters cannot follow optional ones. No keyword arguments or forward declarations. Optional named-function types are described below.
+
+Anonymous expression functions use `x=>expression` for one parameter, `(x,y)=>expression` for multiple and `()=>expression` for none. Their parameters have no defaults. Functions are first-class values: store them, pass them, return them, or call them. Arrow bodies extend through the expression until a delimiter; parenthesize functions when calling immediately (e.g. `(x=>x+1)(4)`) or using as operands or conditional branches. Closures have Python-style lexical scope and late binding of captured names. There are no explicit global/nonlocal declarations. Avoid shadowing standard library names or creating closures over implicit `it` when you intend to capture each separate item; use named parameters instead.
+
+Existing implicit-item methods do NOT automatically invoke function values: use `xs.map(f(it))` rather than `xs.map(f)` to transform with a callback. No comprehensive static typing or const semantics yet.
+
+## Optional function contracts and inference (0.11)
+
+Use prefix type names to annotate named function parameters and/or the return:
+
+```evo
+fn int add(int a,int b=2)=>a+b
+fn str label(str name)=>"Item: "+name
+fn num scale(num x,n=2)=>x*n
+fn fn make(int n)=>x=>x*n
+print add(4)
+```
+
+Return annotation precedes the function name; parameter annotations precede
+parameter names. An omitted annotation leaves the corresponding value dynamic.
+Use only these types:
+
+| Type | Accepted values |
+|---|---|
+| int | Exact integers, not booleans |
+| float | Exact floating-point values, not integers |
+| num | int or float, not booleans |
+| str | String |
+| bool | Boolean |
+| list | List (element types not checked) |
+| map | Map (key/value types not checked) |
+| null | Null only |
+| fn | Callable |
+| any | Any value |
+
+No implicit conversion, no typed variables, generics, union types or anonymous
+function annotations. A typed function checks arguments (including defaults)
+before executing its body, then checks the result, including implicit null on
+fallthrough. Defaults still evaluate at definition time; their runtime type
+is checked when used in a call. A mismatch raises an ordinary TypeError and
+can be caught with `!?` or `try/catch`. Untyped functions are not wrapped.
+Annotations do not guarantee finiteness of floats. Existing names such as int
+remain valid as ordinary variable names where the grammar expects a name.
+
+Run `python evo.py lint file.evo` before execution. The optional `--json`
+flag returns an array of diagnostics with file, line, code and message (for
+syntactically valid input); nonzero exit means diagnostics or syntax errors.
+Plain output is more token-efficient for agents. The linter does not execute
+the program or its imported modules. It resolves known exported signatures
+and values through local imports, including alias and constant bracket access.
+Within named functions it only uses previously known module alias facts when
+the alias has a single syntactic binding and is not shadowed. It does not infer
+arbitrary dynamic attributes or general cross-module state.
+
+| Code | Static diagnostic |
+|---|---|
+| E101 | Known argument type incompatible with a declared parameter |
+| E102 | Known call has wrong positional arity |
+| E103 | Incompatible explicit or straight-line implicit return |
+| E104 | Known default value incompatible with a declared parameter |
+| E105 | Addition of known incompatible built-in types |
+| E106 | Module member is not a public export |
+
+Analysis tracks literals, simple assignments, some arithmetic/comparisons and
+direct named functions/signatures along straight-line statements. It clears
+facts after uncertain control flow, and does not analyze callback bodies,
+conditional branches, short-circuit RHS or unknown/dynamic member calls.
+Dynamic values are not errors. Lint has limited coverage and is not a proof
+of correctness, so run tests. Use `check` for syntax only. Runtime enforcement
+is independent of lint. Literal boolean ternaries and left-hand boolean
+logic may be folded before execution; unselected branches are still parsed.
+
+## Assisted repairs (0.12)
+
+Use `python evo.py lint file.evo --hints` for concise guidance with each
+diagnostic. `--json` includes a hint and optional candidate edit
+(receiver, old, new) for module-member spelling errors. Do not treat an
+edit suggestion as proof of the intended behavior.
+
+    python evo.py fix file.evo
+    python evo.py fix file.evo --apply
+
+The first command only previews a diff. The second explicitly writes the
+entry file, preserving line endings, UTF-8 BOM and file mode. The planner
+only considers a unique public export one edit (insertion, deletion,
+substitution or adjacent transposition) away from an unknown dot member.
+It matches exact lexer tokens on the original line, excludes comments and
+strings, refuses multiple matching occurrences, and rejects a replacement
+that creates new diagnostics or does not eliminate the target issue.
+It refuses bracket edits and names intercepted by collection syntax.
+Dependencies must be selected independently. A zero exit status means
+the proposed/resulting source has no detected static diagnostics; it does
+not attest to runtime correctness. Syntax errors or unresolved diagnostics
+return nonzero. No candidate code executes during lint or fix. Preview
+and test before applying; only run trusted source.
 
 ## Collections: implicit item expressions
 
@@ -142,13 +296,43 @@ Zip accepts one explicit iterable argument (not an implicit-item expression); pa
 
 Ordinary Python-backed list methods such as append are currently available. For portable EVO examples, avoid relying on unspecified host-specific attributes or methods.
 
-## Standard utilities
+## Text and CSV (0.7)
+
+| EVO | Meaning |
+|---|---|
+| `text~pattern` | Boolean: any regex match in text |
+| `rx.scan(text,pattern)` | List of full, nonoverlapping matching substrings |
+| `rx.replace(text,pattern,replacement)` | Replace all matches with literal text |
+| `csv.parse(text,sep)` | Parse header-based CSV into list of maps |
+| `csv.read(path,sep)` | Read UTF-8 CSV file (optional BOM) |
+| `csv.stringify(rows,columns,sep)` | Serialize maps to CSV text |
+| `csv.write(path,rows,columns,sep)` | Write UTF-8 CSV after validation |
+
+Regex uses Python regular-expression syntax and Unicode behavior. `~` has comparison precedence and cannot be chained with comparisons. `rx.scan` returns the full match even if there are capture groups, and [] if nothing matches. Replacement is literal: dollar signs and backslashes have no special replacement meaning. Strings use normal EVO escapes; double the backslash in a source string to pass one backslash to a regex. Malformed patterns raise an EVO runtime error. Run only trusted patterns and inputs; pathological regexes may consume excessive time.
+
+CSV delimiter defaults to comma. Header names must be nonempty and unique; each record must have exactly the declared number of fields. Quoted commas, doubled quotes, and embedded newlines are supported. Blank physical records are ignored; empty files and header-only files return []. Every parsed cell is a string, including empty cells (use int/float conversion explicitly). `csv.stringify` and `csv.write` accept an optional list of column names (otherwise use first row's key order), followed by an optional delimiter; use null for inferred columns with a custom delimiter. Every row must have exactly these keys. Strings are preserved, finite numbers are converted to text, booleans become true/false, and null becomes an empty cell. CSV is not a typed serialization format. Empty rows without columns produce an empty string. Output uses CRLF line endings; files are overwritten only after successful validation. Malformed CSV and mismatched row widths raise runtime errors. CSV output is raw data, not sanitized for spreadsheet formulas.
+
+## Standard utilities (0.10)
+
+| EVO | Meaning |
+|---|---|
+| `fold(xs,0,(a,x)=>a+x)` | Left fold with explicit initial value; callback receives accumulator and current item |
+| `chunks(xs,3)` | A new list of consecutive lists of up to 3 items |
+| `partition(xs,x=>x>0)` | Two lists: matching items, then nonmatching items |
+| `clamp(x,0,10)` | Constrain a numeric value to inclusive bounds |
+
+Fold and partition require callable arguments, consume an ordinary iterable in order, and invoke the callback exactly once per visited item. Fold returns the initial value unchanged on empty input; partition returns [[],[]]. Callback exceptions propagate. Chunks accepts ordinary iterables and a strictly positive integer size (not bool); creates new shallow lists, includes the final short group, and returns [] on empty input. Clamp requires finite integers/floats, not booleans, with lower bound <= upper bound; it returns an input or bound without rounding. These utilities do not themselves mutate inputs. Use only these canonical names.
+
+### Existing standard utilities
+
 
 | Operation | Usage |
 |---|---|
 | Print | `print a,b` (space-separated, newline) |
 | Math | `abs(x)`, `min(xs)`, `max(xs)`, `round(x)`, `sum(xs)`, `len(xs)`, `sorted(xs)`, `range(n)` |
 | Text files | `read_text(path)`, `write_text(path,text)` (UTF-8; overwrites on write) |
+| CSV | `csv.read(path)`, `csv.parse(text)`, `csv.write(path,rows)`, `csv.stringify(rows)` |
+| Regex | `text~pattern`, `rx.scan(text,pattern)`, `rx.replace(text,pattern,replacement)` |
 | JSON | `json.read(path)`, `json.write(path,value)`, `json.parse(text)`, `json.stringify(value)` |
 | Conversion | `int(x)`, `float(x)`, `str(x)`, `bool(x)` |
 | Math module | `import math`; `math.sqrt(x)` and other Python math operations |
@@ -158,13 +342,13 @@ The runtime currently relies on ordinary Python types and built-in functions. To
 
 ## Explicitly not supported
 
-Do not emit `const` declarations, ambiguous BASIC equality with `=`, class declarations, explicit lambda syntax, function type annotations, f-strings, general comprehensions, async/await, try/catch, arbitrary import, standalone modules, or indexed writes. No source-level GUI, HTTP server or database API. These are future design candidates.
+Do not emit `const` declarations, ambiguous BASIC equality with `=`, class declarations, Python `lambda` spelling, colon-style function annotations, f-strings, general comprehensions, async/await, typed catches, arbitrary Python imports, package imports, field assignment, or slice assignment. No keyword arguments, anonymous function blocks, defaults on anonymous arrows, source-level GUI, HTTP server or database API. These are future design candidates.
 
 ## Agent validation loop
 
 1. Read this guide and the task.
 2. Write canonical EVO using implemented features only.
-3. Run `python evo.py check program.evo`.
+3. Run `python evo.py check program.evo` and optionally `python evo.py lint program.evo`.
 4. Run `python evo.py run program.evo` with expected inputs for trusted code.
 5. Correct any compiler or runtime errors. Record the total attempts, generated tokens and elapsed time.
 6. Compare outputs with an independent reference. Report any unsupported feature rather than inventing working syntax.

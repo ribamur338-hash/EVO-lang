@@ -1,0 +1,5 @@
+rows=csv.read("examples/codes.csv")
+valid=rows.filter(it["code"]~"^[A-Z]{2}[0-9]{3}$")
+print valid.map(it["code"])
+print valid.sum(int(it["qty"]))
+print rx.scan("AB123 CD456","[0-9]+")

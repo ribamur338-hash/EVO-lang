@@ -1,0 +1,10 @@
+fn number(s)=>int(s)!?0
+values=["3","bad","8"]
+print values.map(number(it))
+print values.sum(number(it))
+try:
+    raise "invalid input"
+catch e:
+    print e
+finally:
+    print "done"

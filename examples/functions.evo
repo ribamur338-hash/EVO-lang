@@ -1,0 +1,8 @@
+fn scale(n=2)=>x=>x*n
+double=scale()
+xs=[1,2,3,4].map(double(it))
+print xs
+print fold(xs,0,(a,x)=>a+x)
+print chunks(xs,3)
+print partition(xs,x=>x>4)
+print clamp(20,0,10)

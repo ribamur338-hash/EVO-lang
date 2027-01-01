@@ -1,0 +1,2 @@
+tax=0.2
+fn total(price,qty)=>price*qty*(1+tax)

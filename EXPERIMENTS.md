@@ -45,13 +45,27 @@ The project invents instructions deliberately. A proposed instruction may differ
 - 12 complete numeric-output programs validated in EVO, pure Python, NumPy and JavaScript. Token totals o200k_base/cl100k_base: EVO 230/230; Python 344/344; NumPy 354/354; JavaScript 470/470. Includes literal setup and imports. Finite small integer fixtures are JSON-compatible when printed; equality outside this domain is not assumed. No BLAS/runtime speed or AI-generation claim.
 - Added a composed unit-cost matrix example and tested shape, exact integer arithmetic, floating-point cancellation and incompatible inputs.
 
+## Adopted in 0.7
+
+- Regex search `~`, extraction `rx.scan`, literal replacement `rx.replace`; CSV `csv.read/parse/write/stringify`, following the JSON namespace convention.
+- Nine regex and six CSV JSON-output programs in `benchmark_text.py`. Regex search operator consumes 62/62 tokens across three programs compared with 65/65 for method variants; scan/replace spellings tie. CSV parse/stringify names tie measured alternatives, so retain naming consistency. File operations use the same namespace and are tested separately.
+- Regex totals o200k_base/cl100k_base: EVO 199/199, Python 292/292, JavaScript 268/259, Perl 409/400. CSV: EVO 157/162, Python 313/313, pandas 295/297. All 54 executions matched expected results. Regex references share a common ASCII pattern subset; CSV references use well-formed string cells. These results do not measure model-generation speed or universal efficiency.
+- Added real CSV code filtering example, CLI diagnostics and standalone compilation tests. Typed CSV schemas and regex resource limits remain future work.
+
+## Adopted in 0.8
+
+- `!?` lazy ordinary-error fallback; structured `try/catch/finally`, `assert`, `throws`, unique named top-level `test` blocks and a native CLI runner. Original source line mapping now covers uncaught runtime errors as well as structural syntax.
+- Measured aliases in `benchmark_reliability.py`: `!?` and `??` tie, but select `!?` to distinguish errors from null coalescing; catch/except/recover tie, as do the compared assertion, throws and test spellings.
+- Six recovery and five named test cases (including intentionally failing tests) validated in EVO, Python, JavaScript and Perl. Recovery totals o200k_base/cl100k_base: EVO 139/139, Python 201/201, JavaScript 184/184, Perl 249/249. Tests: EVO 61/61, Python 184/168, JavaScript 156/156, Perl 124/124. Tests compare expected verdict and named-case execution, not exact reporter formatting; standalone scripts include runner boilerplate. No model-generation or repair-token claim.
+- `native_tests/safe.evo` demonstrates positive and negative checks. Tests share module state; typed catches and automatic test discovery remain future work.
+
 ## Candidate backlog (not implemented)
 
 | Candidate | Intended semantics | Required validation |
 |---|---|---|
-| `table.read(path)` | Parse typed CSV with defined encoding | Quoting, missing fields, invalid records |
+| Typed CSV schema | Optional explicit field conversions | Missing values, locale, precision |
 | `parallel xs.map(f(it))` | Ordered concurrent independent operations | Determinism, cancellation, errors |
-| `test name:` | Built-in test block | Isolation, assertion diff, discovery |
+| Typed catch and assertion diffs | More precise error and test diagnostics | Compatibility, exception categories, single evaluation |
 | `ui window ...` | Declarative GUI description | Widget state, layout, event lifecycle |
 
 ## How to compare any new instruction
@@ -65,3 +79,67 @@ The project invents instructions deliberately. A proposed instruction may differ
 7. Adopt canonical syntax only after resolving conflicts, safety and runtime behavior.
 
 The included benchmark is a first controlled test of six small complete programs, not a general-purpose AI programming leaderboard. Runtime measurements exclude Python compilation and EVO transpilation unless the latter is explicitly reported. In-context learning should be evaluated before attempting fine-tuning or new model training.
+
+
+## Adopted in 0.9
+
+- Local modules use familiar `import name [as alias]`. In lexical-only tests
+  `import helper` and `use helper` both cost two tokens, with alias forms
+  both four; familiarity wins ties.
+- Indexed writes use existing assignment operators. `xs[i]++`,
+  `xs[i]+=1`, and hypothetical `inc(xs,i)` all cost four tokens on both
+  tokenizers in isolation. Keep existing operators; no new synonym.
+- Eight complete cases (five mutation, three multi-file) validated on three
+  runtimes. See benchmark_modules.py. Package resolution, typed module
+  interfaces, and held-out AI evaluation remain future work.
+
+
+## Adopted in 0.10
+
+- Anonymous arrow expressions: `x=>x*2` and `(a,x)=>a+x` cost five tokens
+  with both encodings, matching Python lambda and saving one token compared
+  with hypothetical `fn(...)` syntax. Reuse the existing => token.
+- Defaults: `fn f(x,n=1)=>x+n` ties the colon candidate at nine tokens;
+  keep familiar equals and Python-style definition-time semantics.
+- `fold(xs,0,(a,x)=>a+x)` ties method and reduce candidates (11 tokens);
+  choose explicit initial-argument order and an ordinary function to avoid
+  overloading implicit-item collection methods. `chunks(xs,3)` saves one
+  token versus `xs.chunks(3)` and ties singular chunk. `partition` ties
+  method and split candidates; choose the less ambiguous name. Clamp saves
+  one cl100k token in the isolated expression and ties o200k. These are lexical
+  candidates, not executable alternative syntaxes.
+- Twelve complete programs across three runtimes passed. Results measure
+  source tokens for these examples, not model generation or runtime speed.
+
+
+## Adopted in 0.11
+
+- Prefix annotations: `fn int add(int a,int b)=>a+b` costs 10 tokens compared
+  with 11 for the colon/arrow and return-colon candidates on both encodings.
+  Untyped code costs 7; typing is optional. The numeric scale/default example
+  costs 12 rather than 13. Parameter-only annotations tie. No abbreviated
+  aliases; names are readable and do not inflate these token examples.
+- Contracts enforce argument and result types at runtime; comparisons use
+  equivalent runtime guards in a limited common domain, not non-enforced
+  annotations. JavaScript integer/float representation differs generally.
+- Lint analyzes generated AST without executing code and reports concise
+  source-line diagnostics. Six known faults cost 100 plain diagnostic tokens
+  vs 178 compact JSON tokens on either encoding; no model repair trials yet.
+- Literal short-circuit folding eliminates unselected code in the emitted
+  expression but does not reduce source-token counts or establish speed gains.
+
+
+## Adopted in 0.12
+
+- Module-aware static diagnostics are derived from the dependency graph,
+  preserving optional dynamic semantics. Do not assume complete type inference.
+- Repair candidates are deliberately narrow: one unique one-edit-away
+  exported dot member. Reparse and relint, refuse ambiguous edits and
+  candidates that expose new errors; preview by default. A clean lint
+  cannot establish user intent.
+- Maintain the AI-oriented language comparison as a reproducible lexical
+  corpus, not an external-runtime or model-generation benchmark. See
+  benchmark_agents.py and its source references. Next expand shared executable
+  tests under provisioned, version-pinned external runtimes.
+- Feedback lengths are separate from actual provider generation and repair
+  usage; no AI repair-cost claim from static repair tests.

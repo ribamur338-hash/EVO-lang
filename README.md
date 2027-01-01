@@ -1,6 +1,6 @@
 # EVO — experimental AI-first programming language
 
-**Milestone 0.6 (numeric vectors and matrices).**
+**Milestone 0.12 (module-aware diagnostics and assisted repair).**
 
 EVO is designed to minimize end-to-end software development time for language models, not merely source length. The language changes in response to token counts, executable correctness, generation reliability and runtime measurements.
 
@@ -17,11 +17,57 @@ Extract this archive, then open a terminal in its root:
     python evo.py compile examples/invoice.evo -o invoice.py
     python invoice.py
     python -m unittest -v
+    python evo.py test native_tests/safe.evo
     python benchmark.py --tokens
 
 The last command needs `tiktoken` (install using `python -m pip install tiktoken`). It creates `evo_full_program_results.json`. Without it, `python benchmark.py` measures characters, output equality and local runtime instead.
 
 **Trust boundary:** EVO executes transpiled Python in the current process or as a standalone Python file. It is not a secure sandbox. Run only trusted source code. Generated programs have ordinary user-level filesystem privileges.
+
+## Changes in 0.12
+
+- Static analysis follows the local dependency graph without execution. It resolves known exported signatures and values through module aliases and literal bracket access. Stable imported aliases can also be analyzed inside named functions; uncertain rebinding and branches remain conservative.
+- New diagnostic E106 identifies unknown public module members. Diagnostic JSON includes hints and, for eligible misspellings, a candidate token edit. Plain lint remains compact; `--hints` adds guidance.
+- New `python evo.py fix file.evo` previews a repair diff; `--apply` explicitly writes the entry file. Only uniquely one-edit-away dot member names are candidates, and the planner reparses and relints each edit, accepting only a strict reduction in diagnostics with no new ones. It refuses ambiguous edits, repeated targets on one line, bracket access and special collection method names. It does not repair dependencies implicitly or execute code. Candidate repairs still require human/agent review and tests.
+- `python benchmark_repairs.py`: 6 hand-authored typo cases repaired and verified by execution, 5 deliberately refused. Across 11 primary diagnostics: plain 202, with hints 280, compact JSON 549 tokens on either tokenizer. These are feedback lengths, not model repair-token savings.
+- `python benchmark_agents.py`: permanent three-function lexical reference against ilo, toke, AILANG and Python. Identical tokenizers; EVO 26/26, ilo 28/26, Python 31/31, AILANG 49/49, toke 78/77 (o200k_base/cl100k_base). 18 EVO/Python runtime cases passed. External-language snippets are not execution-verified and differ in type guarantees; do not claim a full-language ranking.
+
+## Changes in 0.11
+
+- Optional prefix types on named function parameters and returns: `fn int add(int a,int b=2)=>a+b`. Runtime checks enforce these contracts on direct, indirect, imported and standalone calls. Untyped functions keep their existing behavior. Types are shallow; no typed variables or generics.
+- New nonexecuting `python evo.py lint file.evo` (or `--json`) uses conservative inference on straight-line code and reports original file/line with codes E101–E105. The syntax-only `check` command remains compatible. Lint is deliberately opt-in and not a full static type checker.
+- The compiler directly folds literal-boolean ternaries and left-hand literal-boolean logical operations, preserving short-circuit semantics and parsing the skipped branch. Python already optimizes some such cases; no runtime speedup is claimed.
+- Run `python evo.py test native_tests/types.evo` and `python benchmark_types.py`. All 30 runtime comparisons (including deliberate contract failures) and 10 lint cases matched. Source tokens o200k_base/cl100k_base: EVO 179/179, Python 332/336, JavaScript 321/309. Comparisons use explicit runtime guards and a common small-integer/string/list domain, not Python/TypeScript annotations alone. Six diagnostics use 100 tokens in plain format vs 178 in compact JSON with either encoding. Diagnostic length is not model repair-token usage.
+
+## Changes in 0.10
+
+- Added expression-only anonymous functions `x=>x*2`, `(a,b)=>a+b`, and `()=>42`, with lexical closures, first-class callbacks and immediate invocation when parenthesized.
+- Named functions support trailing positional defaults, e.g. `fn scale(n=2)=>x=>x*n`. Defaults evaluate once at definition time; mutable defaults are shared between calls, as in Python.
+- Added four dependency-free standard utilities: `fold(values,initial,fn)`, `chunks(values,size)`, `partition(values,fn)`, and `clamp(value,low,high)`. Existing implicit-item collection expressions still use `it`.
+- Run `python evo.py run examples/functions.evo` and `python evo.py test native_tests/functions.evo`. Use `python benchmark_functions.py` with tiktoken and Node.js for the verified source-token comparison. All 36 executions matched. Function totals o200k_base/cl100k_base: EVO 70/70, Python 75/75, JavaScript 77/77. Utility totals: EVO 129/129, Python 214/215, JavaScript 220/220. Complete source includes imports and output code; the small shared-domain research corpus is not a general language or AI-generation benchmark.
+- Added two offline evaluation pilot tasks for the new collection primitives. No independent model-generation experiment has been run.
+
+## Changes in 0.9
+
+- Added local modules: `import pricing` and `import pricing as p` load sibling `pricing.evo`. Repeated imports share one module instance per execution; the compiler checks the dependency graph before running and rejects circular imports. Standalone compilation embeds dependencies.
+- Added indexed writes such as `xs[0]++`, `stock["tea"]-=2`, and `m["items"][1]=5`. Index expressions in augmented assignments are evaluated once.
+- Run `python evo.py run projects/inventory/main.evo` for a multi-file example and `python benchmark_modules.py` for actual token counts and executable comparisons. All 24 executions matched. Both encodings (o200k_base and cl100k_base) gave the same totals: indexed writes EVO 88, Python 106, JavaScript 99; modules EVO 69, Python 73, JavaScript 91. All source files and output formatting code are counted; this is a small selected corpus, not a general model-performance claim.
+- Added `evaluation/` with four pilot tasks and an offline candidate evaluator. It separates source tokens, optional actual provider generation/repair counters, correctness and runtime. No AI model has been evaluated yet.
+- Local modules have a flat directory layout, no package manager, no wildcard imports or automatic test discovery. Exported names are top-level direct assignments and functions not starting with underscore. Imports are not automatically re-exported. Read-only module bindings may reference mutable lists/maps. Import math remains supported. See AI_GUIDE.md.
+
+## Changes in 0.8
+
+- Added `!?` (lazy error fallback), `try/catch/finally`, `assert`, `throws`, and named native test blocks. `python evo.py test path.evo` runs tests with pass/fail reports and a nonzero failure exit status.
+- Uncaught runtime errors now map generated Python frames to original EVO source lines. Assertions remain active in optimized Python and test bodies are not run during normal execution.
+- Run `python benchmark_reliability.py` with tiktoken, Node.js and Perl. All 44 executions had the expected output or test verdict, including intentionally failed cases. Recovery totals o200k_base/cl100k_base: EVO 139/139; Python 201/201; JavaScript 184/184; Perl 249/249. Tests: EVO 61/61; Python 184/168; JavaScript 156/156; Perl 124/124. Test-runner setup is included; no AI repair-token measurement yet.
+- Added `examples/recovery.evo` with paired Python reference and `native_tests/safe.evo`. Native tests share global state; typed catches remain future work.
+
+## Changes in 0.7
+
+- Added `text~pattern`, `rx.scan` and `rx.replace`, with full matches and literal replacements.
+- Added UTF-8 `csv.read`, `csv.parse`, `csv.stringify`, `csv.write`: header validation, quoting, embedded newlines, explicit separators and row-width checks. Parsed cells are strings; convert numeric values explicitly.
+- Run `python benchmark_text.py` with tiktoken, Node.js, Perl and pandas. All 54 executions matched expected results across nine regex and six CSV cases. Regex totals o200k_base/cl100k_base: EVO 199/199; Python 292/292; JavaScript 268/259; Perl 409/400. CSV: EVO 157/162; Python 313/313; pandas 295/297.
+- Added `examples/codes.evo` with CSV fixture and Python reference. Standalone compilation does not need pandas or third-party regex libraries. No universal efficiency or model-generation claim.
 
 ## Changes in 0.6
 
@@ -68,10 +114,10 @@ The last command needs `tiktoken` (install using `python -m pip install tiktoken
 
 | Workstream | Implemented now | Still experimental |
 |---|---|---|
-| 0.1 Grammar and execution | Dedicated lexer, Pratt expression compiler, indentation-based statements, diagnostics, run/check CLI | Full formal grammar, static type checker, independent AST interpreter |
+| 0.1 Grammar and execution | Dedicated lexer, Pratt expression compiler, indentation-based statements, diagnostics, run/check/lint CLI and optional function contracts | Full formal grammar, comprehensive static type checker, independent AST interpreter |
 | 0.2 Standard library | Lists/maps, aggregation, text/JSON files, standard numeric functions, math | Networking, GUI, databases, concurrency, package system |
-| 0.3 Transpiler and optimization | Standalone Python output, half-open ranges, guarded fused aggregation | Native compiler, optimizer passes, source maps, performance guarantees |
-| 0.4 Comparisons | Nine complete executable programs, paired Python references, thirty-three test methods, optional token counts | Blind model evaluations, larger programs, hidden tests, other runtimes |
+| 0.3 Transpiler and optimization | Standalone Python output, half-open ranges, guarded fused aggregation, literal-boolean folding | Native compiler, broader optimizer passes, standalone source maps, performance guarantees |
+| 0.4 Comparisons | Fourteen complete executable programs, paired Python references, sixty-four test methods, optional token counts | Blind model evaluations, larger programs, hidden tests, other runtimes |
 
 ## First program
 
@@ -92,7 +138,9 @@ Output:
 ## Files
 
 - `evo.py`: compiler front end and command line.
-- `evo_runtime.py`: runtime helpers and UTF-8/JSON I/O.
+- `evo_runtime.py`: runtime helpers, function contracts and UTF-8/JSON I/O.
+- `evo_lint.py`: optional nonexecuting, module-aware static analysis.
+- `evo_repair.py`: review-first candidate typo repairs.
 - `AI_GUIDE.md`: English language specification intended for coding agents.
 - `EXPERIMENTS.md`: candidate-instruction design and validation protocol.
 - `examples/`: EVO and corresponding Python code plus fixture files.
@@ -103,6 +151,12 @@ Output:
 - `benchmark_collections.py`: sorting, deduplication and search comparisons including Perl.
 - `benchmark_sets.py`: ordered set algebra, pairing and flattening comparisons.
 - `benchmark_matrix.py`: numeric array comparisons including NumPy.
+- `benchmark_text.py`: regular expression and CSV token comparisons.
+- `benchmark_reliability.py`: recovery and named-test token comparisons.
+- `benchmark_modules.py`, `benchmark_functions.py`, `benchmark_types.py`: modules, higher-order utilities and runtime contracts/static diagnostics.
+- `benchmark_agents.py`: same-tokenizer snippets for AI-oriented languages (external references lexical only).
+- `benchmark_repairs.py`: verified and deliberately refused repair scenarios.
+- `native_tests/`: example native EVO tests.
 - `AGENTS.md`: lightweight instructions for coding agents.
 - `LICENSE`: MIT license.
 

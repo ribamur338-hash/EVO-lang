@@ -4,7 +4,7 @@ EVO is an experimental AI-first programming language. Read AI_GUIDE.md
 before generating EVO source. Do not invent executable features: proposed
 syntax belongs in EXPERIMENTS.md until implemented and tested.
 
-- Run `python evo.py check path/to/program.evo` to validate syntax.
+- Run `python evo.py check path/to/program.evo` to validate syntax; use `python evo.py lint path/to/program.evo` for optional conservative static diagnostics.
 - Run `python evo.py run path/to/program.evo` only for trusted source.
 - Run `python -m unittest -v` after changing the implementation.
 - Run `python benchmark.py` to compare complete programs with Python.
@@ -22,6 +22,17 @@ syntax belongs in EXPERIMENTS.md until implemented and tested.
   verify duplicate handling, operand order, precedence, equality and empty inputs.
 - Run `python benchmark_matrix.py` for matrix operations; verify dimensions,
   empty vectors, numeric precision and shared-domain reference semantics.
+- Run `python benchmark_text.py` for text and CSV; check malformed inputs,
+  quoting, Unicode, literal replacement and file round trips.
+- Run `python benchmark_reliability.py` for error recovery and named tests;
+  verify lazy evaluation, failure verdicts and original source lines.
+- Run `python benchmark_modules.py` for complete multi-file programs and indexed writes; count every source file and test dependency errors.
+- Run `python benchmark_functions.py` for functions and standard utilities; compare complete programs and verify callback evaluation, default semantics and empty inputs.
+- Run `python benchmark_types.py` for runtime contracts, static diagnostics and syntax-token candidates. Compare guards, not annotations alone.
+- Run `python benchmark_agents.py` for same-tokenizer AI-oriented language snippets; distinguish executed references from lexical-only ones.
+- Run `python benchmark_repairs.py` for candidate repair and refusal cases. Preview `fix` before using explicit `--apply`.
+- Run native tests in safe.evo, functions.evo and types.evo.
+- See evaluation/README.md for the offline AI evaluation pilot; do not treat source token counts as provider usage.
 - Measure correctness, total generated tokens, repair attempts and runtime
   separately. Do not make broad performance claims from small samples.
 - Maintain documentation in English and prefer one canonical syntax per

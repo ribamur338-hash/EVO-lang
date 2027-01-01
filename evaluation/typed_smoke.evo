@@ -1,0 +1,1 @@
+fn int solve(list xs)=>xs.sum(it if it>0)
