@@ -1,6 +1,6 @@
 # EVO — experimental AI-first programming language
 
-**Milestone 0.29 (graph traversal and shortest paths).**
+**Milestone 0.35 (optimizer work reuse and efficient text IO).**
 
 EVO is designed to minimize end-to-end software development time for language models, not merely source length. The language changes in response to token counts, executable correctness, generation reliability and runtime measurements.
 
@@ -23,6 +23,82 @@ Extract this archive, then open a terminal in its root:
 The last command needs `tiktoken` (install using `python -m pip install tiktoken`). It creates `evo_full_program_results.json`. Without it, `python benchmark.py` measures characters, output equality and local runtime instead.
 
 **Trust boundary:** EVO executes transpiled Python in the current process or as a standalone Python file. It is not a secure sandbox. Run only trusted source code. Generated programs have ordinary user-level filesystem privileges.
+
+## Changes in 0.35
+
+- Source optimizer reuses bounded, per-invocation successful lexical records
+  across candidates, keeps physical source locations, and skips duplicate
+  candidate work for the deterministic default tokenizer. Existing attempt
+  budgets, strict two-tokenizer descent, full compilation and AST/metadata
+  equality checks are retained. Custom scorer call order stays unchanged.
+- Regex scans without capture groups use native whole-match findall; grouped
+  patterns retain finditer. Literal replacements use escaped native templates.
+- CSV file reading streams decoded lines into the strict parser instead of
+  materializing the full input text. The result remains an eager list of maps;
+  invalid mixed-error files may be rejected in a different order. CSV writes
+  still validate before overwriting.
+- See `evo_bench/TEXT_035.md` for local runtime/allocations, optimizer
+  work counts and cross-language measurements. No syntax changes or model calls.
+
+## Changes in 0.34
+
+- Direct dot products stream exact dyadic factors, avoiding materialized
+  scaled vectors. Matrix products reuse scaled columns; sparse left rows
+  skip zero terms when their density and dimensions justify it.
+- Reusable scaled vectors avoid per-element tuples and scale in-place.
+  Elementwise floating products use native correctly rounded arithmetic
+  when operands are exactly representable in binary64, with exact dyadic
+  fallback for wide integers; preserve prior overflow and zero behavior.
+- Ordered union uses one hash table, and list chunking uses native slices.
+  Other iterables retain the streaming chunk path.
+- No grammar or reference-source changes. See `evo_bench/MATRIX_034.md`
+  for local runtime/allocation and executed source-token comparisons.
+  No model evaluation or independently verified isolation.
+
+## Changes in 0.33
+
+- Integer-first statistics validation eliminates redundant type checks without
+  changing exact results, iteration order or public syntax. Exact products
+  multiply small blocks and merge them in a binary carry tree, using dyadic
+  factors for floats and rounding only once. Products may trade memory for
+  speed. Binary, octal and hexadecimal conversion use native formatting.
+- Separate executable shared-domain comparison of three numeric operations in
+  EVO, Python, JavaScript and C++17: see `evo_bench/NUMERIC_033.md`. The public
+  100-task corpus and reference source tokens remain unchanged.
+- Evaluator-side intake of caller-supplied private function tasks and cases,
+  hash freeze, prompt-only export, and optional held-out grading through the
+  existing fail-closed external CLI. No automatic held-out campaign, no real
+  model calls, no independent attestation or verified external isolation.
+  See `evo_bench/HELDOUT_033.md`.
+
+## Changes in 0.32
+
+- External evaluator CLI now requires matching passed smoke report and a complete
+  independently supplied review report, bound to pinned local image and source
+  fingerprint. Refuses execution when evidence is missing or malformed. Reports
+  are caller-supplied, not authenticated or a security audit. Rootless Podman
+  remains unavailable in this development environment; actual isolation unverified.
+- Bounded metadata and candidate request reads, strict JSON (duplicates and nonfinite
+  output rejected), combined output cap and dedicated host process-group cleanup
+  on timeout/limit; worker validates envelope, file names/types and byte limits.
+- Stats and dist2 use a streaming scaled-integer accumulator for exact binary
+  rational arithmetic, preserving integer results and one final float rounding.
+  Local resource-limited worker checks source byte bounds independently.
+- Fixed public corpus unchanged. See `evo_bench/SAFETY_032.md` and isolation/README.md
+  for evidence schema and local measurements. No real model/provider call.
+
+## Changes in 0.31
+
+- Opt-in `lean` guide: compact feature cards selected by the same public cues as selective; repair gets all lean cards, other conservative fallbacks retain compact. No change to grammar, runtime APIs, default quick guide selection or public reference programs.
+- Opt-in `lean-escalating` retry style: frozen lean first ordinary retry; existing full compact fallback on subsequent failure, timeout or missing file map, exact repeated-starter deduplication and unchanged Python controls.
+- Streaming checkpoints reuse already-lexed LF/CRLF lines while rerunning the complete parser and generated-code validation. Ordinary no-local-import execution reuses the already checked Python code object; data profile and local imports retain their existing audit/compile paths.
+- Measured offline prompt/retry text and local compiler microbenchmarks, not model usage. See `evo_bench/LEAN_031.md` for results, limits and matched-arm validation protocol.
+
+## Changes in 0.30
+
+- Eight utilities: comb, perm, memo, lis, lcs, editdist, subsetsum and knapsack. Exact combinatorics, bounded typed LRU memoization, binary-search subsequence length, bit-parallel strings, bitset/dense/sparse dynamic programming. No new grammar or runtime dependency.
+- New separate eight-task, 40-case public benchmark compares executable EVO, Python and JavaScript sources, including necessary imports. The original 100-task benchmark remains unchanged (1317/1311 vs Python 2071/2068); all 300 cases pass per language. Source tokens are not model usage.
+- Two paired examples (dynamic programming and the previously unpaired graph example). Dedicated task-cue selective guidance; compact fallback also grows. See `evo_bench/ALGORITHMS_030.md` for measurements, domains and resource trade-offs.
 
 ## Changes in 0.29
 

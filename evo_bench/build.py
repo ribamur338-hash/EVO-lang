@@ -6,7 +6,7 @@ from pathlib import Path
 from evo_bench.catalog import TASKS
 
 ROOT=Path(__file__).resolve().parent
-VERSION="dev-0.29"
+VERSION="dev-0.35"
 def canonical(value):
     return (json.dumps(value,ensure_ascii=False,sort_keys=True,indent=2,allow_nan=False)+"\n").encode("utf-8")
 def generate(directory=ROOT):

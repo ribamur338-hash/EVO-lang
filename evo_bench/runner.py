@@ -160,7 +160,7 @@ def main():
     sub=parser.add_subparsers(dest="command",required=True)
     sub.add_parser("manifest")
     p=sub.add_parser("verify-starters");p.add_argument("--out",type=Path)
-    p=sub.add_parser("prompt");p.add_argument("task");p.add_argument("language",choices=LANGS);p.add_argument("--guide",action="store_true");p.add_argument("--guide-style",choices=("quick","compact","adaptive","selective","full"))
+    p=sub.add_parser("prompt");p.add_argument("task");p.add_argument("language",choices=LANGS);p.add_argument("--guide",action="store_true");p.add_argument("--guide-style",choices=("quick","compact","adaptive","selective","lean","full"))
     p=sub.add_parser("verify");p.add_argument("--task");p.add_argument("--language",choices=("evo","python"));p.add_argument("--tokens",action="store_true");p.add_argument("--out",type=Path)
     p=sub.add_parser("run");p.add_argument("task");p.add_argument("language",choices=LANGS);p.add_argument("directory",type=Path);p.add_argument("--trusted-local",action="store_true");p.add_argument("--tokens",action="store_true")
     p=sub.add_parser("schedule");p.add_argument("--seed",type=int,default=17);p.add_argument("--repeats",type=int,default=3);p.add_argument("--language",choices=LANGS,action="append")

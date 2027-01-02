@@ -79,9 +79,9 @@ def record_for(meta,trial,attempt,result,elapsed,grade):
         if actual!=expect:raise ValueError("Grade identity mismatch")
         rows=grade["cases"]
         allowed={"pass","wrong_output","runtime_error","invalid_json","timeout","output_limit"}
-        if len(rows)!=len(cases[tid]) or grade["total"]!=len(rows) or any(row["verdict"] not in allowed for row in rows):raise ValueError("Invalid grade cases")
+        if type(rows) is not list or type(grade["total"]) is not int or len(rows)!=len(cases[tid]) or grade["total"]!=len(rows) or any(type(row) is not dict or row.get("verdict") not in allowed for row in rows):raise ValueError("Invalid grade cases")
         passed=sum(row["verdict"]=="pass" for row in rows)
-        if grade["passed"]!=passed:raise ValueError("Invalid grade counts")
+        if type(grade["passed"]) is not int or grade["passed"]!=passed:raise ValueError("Invalid grade counts")
         verdict="pass" if passed==len(rows) else "timeout" if any(row["verdict"]=="timeout" for row in rows) else "fail"
         r.update(verdict=verdict,source_sha256=source,feedback_sha256=digest(grade))
     elif status=="invalid_candidate" or status=="unexpected_output":

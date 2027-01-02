@@ -4,15 +4,15 @@ import json
 from pathlib import Path
 
 ROOT=Path(__file__).resolve().parents[1]
-STYLES=("quick","compact","adaptive","selective","full")
+STYLES=("quick","compact","adaptive","selective","lean","full")
 # Category-level selection; never inspect reference solutions, cases or answers.
 SECTIONS={
-    "algorithms":("Core","Collections","Graphs","Numeric","Text"),
-    "data":("Core","Collections","Graphs","Numeric"),
-    "math":("Core","Collections","Graphs","Numeric"),
+    "algorithms":("Core","Collections","Graphs","Dynamic programming","Numeric","Text"),
+    "data":("Core","Collections","Graphs","Dynamic programming","Numeric"),
+    "math":("Core","Collections","Graphs","Dynamic programming","Numeric"),
     "modules":("Core","Collections","Text","Modules","Contracts and errors"),
     "text_json":("Core","Collections","Text"),
-    "repair":("Core","Collections","Graphs","Numeric","Text","Modules","Contracts and errors"),
+    "repair":("Core","Collections","Graphs","Dynamic programming","Numeric","Text","Modules","Contracts and errors"),
 }
 
 def compact_sections():
@@ -31,9 +31,10 @@ def guide(style,category=None,*,task=None):
     if style in ("quick","full"):
         return (ROOT/("AI_QUICK.md" if style=="quick" else "AI_GUIDE.md")).read_text(encoding="utf-8")
     if style=="compact":return (ROOT/"AI_COMPACT.md").read_text(encoding="utf-8")
-    if style=="selective":
-        if task is None:raise ValueError("Selective guide requires task text and mode")
-        from evo_bench.selective import render
+    if style in ("selective","lean"):
+        if task is None:raise ValueError("Task guide requires task text and mode")
+        if style=="lean":from evo_bench.lean import render
+        else:from evo_bench.selective import render
         return render(task.get("prompt"),category,task.get("mode"))
     intro,sections=compact_sections()
     selected=SECTIONS.get(category)

@@ -61,3 +61,9 @@ See CONTEXT.md.
 0.23 supports frozen opt-in repair styles. Match initial prompts and all
 other trial conditions; compare repair accuracy and actual usage before
 changing defaults. See FEEDBACK.md.
+
+0.33 adds evaluator-side private intake, hash freeze and single-task prompt
+export plus a gate-protected isolated held-out CLI. See HELDOUT_033.md.
+No actual independently authored tasks have been obtained; the workflow is
+manual and tested with synthetic fixtures only. Do not mix the public campaign
+with private held-out grades.

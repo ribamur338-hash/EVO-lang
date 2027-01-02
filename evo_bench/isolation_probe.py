@@ -4,7 +4,8 @@ import json
 from pathlib import Path
 from evo_bench.isolated import preflight,run_case,IsolationError
 from evo_bench.runner import load_suite
-from evo_bench.isolated import evaluate
+from evo_bench.isolated import evaluate,strict_json
+from evo_bench.readiness import policy_fingerprint
 
 PROBE="""import os,json,socket
 try:
@@ -25,10 +26,11 @@ def main():
     p.add_argument("--image",required=True);p.add_argument("--reviewed-isolation",action="store_true");p.add_argument("--out",type=Path,required=True)
     a=p.parse_args()
     if not a.reviewed_isolation or a.out.exists():p.error("Explicit review required and output must not exist")
+    fingerprint=policy_fingerprint()
     prefix=preflight(a.image)
     rc,out,reason=run_case(prefix,a.image,"python",{"main.py":PROBE})
     if rc or reason:raise IsolationError("Trusted probe failed")
-    checks=json.loads(out)
+    checks=strict_json(out)
     expected={"nonroot","readonly","no_key","no_interfaces","no_caps","no_new_privs","seccomp"}
     if set(checks)!=expected or not all(v is True for v in checks.values()):raise IsolationError("Isolation smoke check failed")
     _,tasks,cases,refs=load_suite()
@@ -38,7 +40,8 @@ def main():
     checks["wrong_answer"]=evaluate(tasks["size"],cases["size"],"python",{"main.py":"def solve(x):return -1"},a.image)["passed"]==0
     checks["output_cap"]=run_case(prefix,a.image,"python",{"main.py":"print('x'*100000)"})[2]=="output_limit"
     checks["wall_cap"]=run_case(prefix,a.image,"python",{"main.py":"while True: pass"})[2]=="timeout"
-    result={"kind":"external_isolation_smoke_not_audit","image":a.image,"checks":checks,"passed":all(checks.values())}
+    if policy_fingerprint()!=fingerprint:raise IsolationError("Evaluator sources changed during probe")
+    result={"kind":"external_isolation_smoke_not_audit","image":a.image,"policy_sha256":fingerprint,"checks":checks,"passed":all(checks.values())}
     with a.out.open("x") as f:json.dump(result,f,indent=2)
     print(json.dumps(result,indent=2));return int(not result["passed"])
 if __name__=="__main__":raise SystemExit(main())

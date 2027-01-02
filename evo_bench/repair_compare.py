@@ -17,7 +17,7 @@ def compare(reports):
     arms=[];outcomes=[];styles=set();observed=set()
     for report in reports:
         plan=report["plan"];style=plan.get("repair_style","legacy")
-        if style in styles or style not in ("legacy","compact","focused","escalating"):raise ValueError("Duplicate or unknown repair style")
+        if style in styles or style not in ("legacy","compact","focused","escalating","lean-escalating"):raise ValueError("Duplicate or unknown repair style")
         styles.add(style)
         if report["image"]!=image or any(plan[f]!=base[f] for f in fields) or keys(plan)!=expected:raise ValueError("Repair arms not matched")
         if report["campaign_id"]!=digest({"plan":plan,"image":image}):raise ValueError("Campaign identity mismatch")
@@ -27,10 +27,10 @@ def compare(reports):
             for t in plan["trials"]:
                 expected_prompt=render_prompt(tasks[t["task"]],t["language"],guide="adaptive" if t["language"]=="evo" else False)
                 if plan["repair_prompts"][t["prompt_key"]]["text"]!=expected_prompt:raise ValueError("Focused prompt mismatch")
-        if style=="escalating":
+        if style in ("escalating","lean-escalating"):
             from evo_bench.repair_context import freeze_escalating
             for t in plan["trials"]:
-                expected_context=freeze_escalating(tasks[t["task"]],t["language"])
+                expected_context=freeze_escalating(tasks[t["task"]],t["language"],compact_cards=style=="lean-escalating")
                 if plan["retry_contexts"][t["prompt_key"]]!=expected_context:raise ValueError("Escalating context mismatch")
         summary=summarize(plan,report["records"])
         if summary!=report["summary"]:raise ValueError("Summary mismatch")

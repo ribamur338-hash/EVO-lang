@@ -34,3 +34,17 @@ evo_algorithm_runtime_results.json
 evo_search_matrix_results.json
 
 evo_graph_results.json
+
+evo_dynamic_results.json
+evo_compiler_031_results.json
+
+evo_exact_032_results.json
+evo_readiness_results.json
+
+evo_numeric_033_results.json
+evo_numeric_languages_033_results.json
+/data-gym-cache/
+
+evo_matrix_034_results.json
+
+evo_text_035_results.json

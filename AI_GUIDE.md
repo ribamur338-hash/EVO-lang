@@ -1,4 +1,4 @@
-# EVO 0.29 — coding-agent language guide
+# EVO 0.35 — coding-agent language guide
 
 ## Contract
 
@@ -37,7 +37,7 @@ checkpoint is complete (syntax valid at that boundary), pending (open
 suite/try handler), or invalid (stop, revise and restart). Pending does not
 certify earlier code or future validity. Partial physical lines are buffered;
 data policy runs at finalization only. No execution or dependencies. The
-implementation recompiles the prefix at each checkpoint, not a general
+implementation reuses committed line tokens and recompiles the prefix at each checkpoint, not a general
 incremental parser or token mask. 64 KiB and 256 lines maximum; LF/CRLF separators only.
 
 Syntax repair defaults to one insertion; opt into 2 or 3 with --max-edits.
@@ -563,3 +563,51 @@ toposort includes all keys and implicit sinks; initially ready keys follow
 map-key order then first-seen implicit nodes; newly ready vertices follow
 edge order. Empty graph gives []. Runtime depends on graph size and integer
 bit lengths. For JSON round trips prefer string vertex IDs.
+
+### Dynamic programming and combinatorics (0.30)
+
+DP/combinatorics: comb(n,k),perm(n,k) exact counts; memo(f,limit=128) cache pure function (hashable args, null unlimited); lis(xs) strict increasing subsequence length (finite numeric list); lcs(a,b) common subsequence length, editdist(a,b) Levenshtein distance (two lists or two strings); subsetsum(xs,target) boolean exact subset; knapsack(items,capacity) maximum value, items [weight,value] once each. Counts, weights, values, target/capacity nonnegative ints.
+
+comb/perm return zero for k>n and one for k=0. memo returns an LRU-cached
+callable; limit=0 disables caching, null is unbounded, otherwise nonnegative
+integer entries fitting a machine index (overflow otherwise); top-level argument types distinguished, hashable arguments
+required when caching. Only pure functions should be cached; outputs are
+shared references, exceptions not cached. Recursive calls must go via the
+cached binding:
+
+    f(n)=n<2?n:f(n-1)+f(n-2)
+    f=memo(f,null)
+
+Use fib(n) instead for actual Fibonacci numbers. Memoization does not remove
+recursion limits and may retain objects. No concurrency/sandbox guarantee.
+lis returns a length, not items; strictly increasing, noncontiguous, empty 0.
+lcs and editdist use Unicode code points for strings and element equality for
+lists; lcs is noncontiguous; editdist costs 1 for insert/delete/substitute,
+0 for equality (no transposition shortcut). Both require operands of same
+container type and use bit-parallel strings with at most 256 distinct
+characters in the shorter operand, otherwise rolling-row DP.
+subsetsum uses each nonnegative integer at most once; target 0 is true.
+knapsack counts each [weight,value] item once, including zero-weight items;
+returns maximum total value, not selected items. All integers exclude bool.
+Large target/capacity is reduced using GCD and sparse states when appropriate.
+Sparse states may grow exponentially; no resource-limit guarantee.
+
+### Lean guidance and compiler reuse (0.31)
+
+Use `python evo.py guide --style lean --task "Compute the sum of a list."`
+for a shorter optional task-cued reference. It is not a new syntax or a guarantee
+of model comprehension. In evo_bench.trials, --guide-style lean and
+--repair-style lean-escalating are independent, opt-in variants; retry prompts
+are frozen before running. Defaults remain quick/legacy. Stream retains lexical
+records for committed physical lines but still reparses/checks every prefix, and
+finish runs the full validator. Ordinary no-local-import execution reuses the
+checked code object; data policy and local-module loading remain unchanged.
+
+### Evaluator evidence and exact streaming reductions (0.32)
+
+Stats and dist2 align finite binary floats in one scaled integer accumulator,
+retaining exact results and one final float rounding; integer results stay exact.
+The external candidate CLI requires matching passed smoke and complete review
+reports bound to image/source fingerprint. See evo_bench/SAFETY_032.md; reports
+are not authenticated, and no security certification or actual isolation test
+is implied. Local data/limit remains trusted-only, not a sandbox.

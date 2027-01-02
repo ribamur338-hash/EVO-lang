@@ -7,7 +7,7 @@ import io as _evo_io
 import re as _evo_re
 import math
 from fractions import Fraction as _evo_fraction
-from math import isfinite as _evo_isfinite
+from math import isfinite as _evo_isfinite, comb as _evo_comb, perm as _evo_perm, gcd as _evo_gcd
 import builtins as _evo_builtins
 import inspect as _evo_inspect
 import functools as _evo_functools
@@ -96,31 +96,40 @@ def _evo_freq(values):
         counts[key]=counts.get(key,0)+1
     return counts
 
+def _evo_dyadic(value):
+    """Finite scalar as exact integer numerator over 2**shift."""
+    if _evo_builtins.type(value) is _evo_builtins.int:return value,0
+    n,d=value.as_integer_ratio()
+    return n,d.bit_length()-1
+
 def _evo_stats(values):
-    # Integer-only sums stay exact; binary floats are accumulated exactly as
-    # rational values, then rounded once on conversion back to a float.
-    count=0
-    total=0
+    # Align exact binary denominators once as needed, instead of allocating
+    # and normalizing a Fraction for every input. One streaming sum state.
+    count=0;total=0;shift=0
     low=high=None
     has_float=False
+    kind_of=_evo_builtins.type
+    integer,real=_evo_builtins.int,_evo_builtins.float
     for value in values:
-        kind=_evo_builtins.type(value)
-        if kind not in (_evo_builtins.int,_evo_builtins.float) or (kind is _evo_builtins.float and not _evo_isfinite(value)):
-            raise EvoError("stats requires finite numbers, not booleans or other values")
-        if kind is _evo_builtins.float:
+        kind=kind_of(value)
+        if kind is integer:
+            total+=value<<shift if shift else value
+        elif kind is real and _evo_isfinite(value):
             has_float=True
-            total+=_evo_fraction(value)
+            n,k=_evo_dyadic(value)
+            if k>shift:total<<=k-shift;shift=k
+            total+=n<<(shift-k)
         else:
-            total+=value
+            raise EvoError("stats requires finite numbers, not booleans or other values")
         if count==0:
             low=high=value
         else:
             if value<low:low=value
             if value>high:high=value
         count+=1
-    # Python raises OverflowError if a requested float result is unrepresentable.
-    mean=_evo_builtins.float(total/count) if count else None
-    return {"count":count,"sum":_evo_builtins.float(total) if has_float else total,
+    exact=_evo_fraction(total,1<<shift) if has_float else total
+    mean=_evo_builtins.float(exact/count) if count else None
+    return {"count":count,"sum":_evo_builtins.float(exact) if has_float else total,
             "min":low,"max":high,"mean":mean}
 
 def _evo_order(values, descending=False, keyed=False):
@@ -300,9 +309,10 @@ def _evo_find(values):
 
 def _evo_setop(left,right,op):
     # Both inputs must contain hashable elements; validate each once.
-    a,b=_evo_builtins.dict.fromkeys(left),_evo_builtins.dict.fromkeys(right)
     if op=="union":
-        return _evo_builtins.list(a)+[x for x in b if x not in a]
+        # One ordered hash table, preserving the first representative.
+        return _evo_builtins.list(_evo_builtins.dict.fromkeys(_evo_chain.from_iterable((left,right))))
+    a,b=_evo_builtins.dict.fromkeys(left),_evo_builtins.dict.fromkeys(right)
     if op=="intersection":
         return [x for x in a if x in b]
     if op=="difference":
@@ -331,6 +341,8 @@ def fold(values,initial,fn):
 def chunks(values,size):
     if _evo_builtins.type(size) is not _evo_builtins.int or size<=0:
         raise EvoError("chunks size must be a positive integer")
+    if _evo_builtins.type(values) is _evo_builtins.list:
+        return [values[i:i+size] for i in _evo_builtins.range(0,_evo_builtins.len(values),size)]
     result=[];batch=[]
     for value in values:
         batch.append(value)
@@ -355,7 +367,7 @@ def clamp(value,low,high):
 
 # General-purpose arithmetic and sequence utilities.
 def _evo_int_args(name,*values):
-    if any(_evo_builtins.type(x) is not _evo_builtins.int for x in values):
+    if _evo_builtins.any(_evo_builtins.type(x) is not _evo_builtins.int for x in values):
         raise EvoError(f"{name} requires integers, not booleans")
 
 def gcd(a,b):
@@ -370,6 +382,173 @@ def factorial(n):
     _evo_int_args("factorial",n)
     if n<0:raise EvoError("factorial requires a nonnegative integer")
     return math.factorial(n)
+
+def comb(n,k):
+    """Exact number of k-element combinations of n."""
+    _evo_int_args("comb",n,k)
+    if n<0 or k<0:raise EvoError("comb requires nonnegative integers")
+    return _evo_comb(n,k)
+
+def perm(n,k):
+    """Exact number of ordered selections without replacement."""
+    _evo_int_args("perm",n,k)
+    if n<0 or k<0:raise EvoError("perm requires nonnegative integers")
+    return _evo_perm(n,k)
+
+def memo(fn,limit=128):
+    """Cache successful calls to a pure function; arguments must be hashable."""
+    if not _evo_builtins.callable(fn):raise EvoError("memo requires a callable")
+    if limit is not None and (_evo_builtins.type(limit) is not _evo_builtins.int or limit<0):
+        raise EvoError("memo limit must be a nonnegative integer or null")
+    return _evo_functools.lru_cache(maxsize=limit,typed=True)(fn)
+
+def lis(xs):
+    """Length of a strictly increasing (not necessarily contiguous) subsequence."""
+    if _evo_builtins.type(xs) is not _evo_builtins.list:raise EvoError("lis requires a list")
+    tails=[]
+    for v in xs:
+        _evo_number(v)
+        i=_evo_bisect_left(tails,v)
+        if i==_evo_builtins.len(tails):tails.append(v)
+        else:tails[i]=v
+    return _evo_builtins.len(tails)
+
+def _evo_sequences(a,b):
+    if _evo_builtins.type(a) not in (_evo_builtins.str,_evo_builtins.list) or _evo_builtins.type(a) is not _evo_builtins.type(b):
+        raise EvoError("sequence operations require two lists or two strings")
+    return (a,b) if _evo_builtins.len(a)>=_evo_builtins.len(b) else (b,a)
+
+def _evo_masks(b):
+    # Bound alphabet storage; use scalar DP for high-cardinality strings.
+    if _evo_builtins.type(b) is not _evo_builtins.str:return None
+    masks={}
+    for i,c in _evo_builtins.enumerate(b):
+        if c not in masks and _evo_builtins.len(masks)>=256:return None
+        masks[c]=masks.get(c,0)|(1<<i)
+    return masks
+
+def lcs(a,b):
+    """Length of a longest common subsequence."""
+    a,b=_evo_sequences(a,b)
+    if not b:return 0
+    masks=_evo_masks(b)
+    if masks is not None:
+        row=0
+        for c in a:
+            x=masks.get(c,0)|row
+            row=x&~(x-((row<<1)|1))
+        return row.bit_count()
+    row=[0]*(_evo_builtins.len(b)+1)
+    for u in a:
+        diag=0
+        for j,v in _evo_builtins.enumerate(b,1):
+            old=row[j]
+            row[j]=diag+1 if u==v else _evo_builtins.max(row[j-1],old)
+            diag=old
+    return row[-1]
+
+def editdist(a,b):
+    """Unit-cost Levenshtein distance (insert, delete, substitute)."""
+    a,b=_evo_sequences(a,b)
+    n=_evo_builtins.len(b)
+    if not n:return _evo_builtins.len(a)
+    masks=_evo_masks(b)
+    if masks is not None:
+        # Bit-parallel Levenshtein, bounded to n bits.
+        full=(1<<n)-1;high=1<<(n-1)
+        pv=full;mv=0;score=n
+        for c in a:
+            eq=masks.get(c,0);xv=eq|mv
+            xh=(((eq&pv)+pv)^pv)|eq
+            ph=mv|~(xh|pv);mh=pv&xh
+            score+=(1 if ph&high else 0)-(1 if mh&high else 0)
+            ph=(ph<<1)|1;mh<<=1
+            pv=(mh|~(xv|ph))&full
+            mv=ph&xv&full
+        return score
+    row=_evo_builtins.list(_evo_builtins.range(n+1))
+    for i,u in _evo_builtins.enumerate(a,1):
+        diag=row[0];row[0]=i
+        for j,v in _evo_builtins.enumerate(b,1):
+            old=row[j]
+            row[j]=_evo_builtins.min(diag+(u!=v),old+1,row[j-1]+1)
+            diag=old
+    return row[-1]
+
+def subsetsum(xs,target):
+    """Whether a subset of nonnegative integers sums exactly to target."""
+    _evo_int_args("subsetsum",target)
+    if target<0 or _evo_builtins.type(xs) is not _evo_builtins.list:
+        raise EvoError("subsetsum requires a list and nonnegative target")
+    total=0;scale=0
+    for v in xs:
+        _evo_int_args("subsetsum",v)
+        if v<0:raise EvoError("subsetsum requires nonnegative values")
+        total+=v;scale=_evo_gcd(scale,v)
+    if target>total:return False
+    target=_evo_builtins.min(target,total-target)
+    if not target:return True
+    if target%scale:return False
+    target//=scale
+    # For vast target ranges avoid preallocating huge bitsets. Sparse
+    # state growth can still be exponential; no resource-limit guarantee.
+    if target>8_000_000:
+        reachable={0}
+        for v in xs:
+            v//=scale
+            if 0<v<=target:
+                reachable.update(a+v for a in _evo_builtins.list(reachable) if a+v<=target)
+                if target in reachable:return True
+        return False
+    # Only retain reachable sums up to the target, and avoid enormous shifts
+    # for items larger than the target. Each shift consumes an item once.
+    bits=1;mask=(1<<(target+1))-1
+    for v in xs:
+        v//=scale
+        if 0<v<=target:
+            bits=(bits|(bits<<v))&mask
+            if (bits>>target)&1:return True
+    return False
+
+def knapsack(items,capacity):
+    """Maximum total value of a 0/1 subset under an integer weight limit."""
+    _evo_int_args("knapsack",capacity)
+    if capacity<0 or _evo_builtins.type(items) is not _evo_builtins.list:
+        raise EvoError("knapsack requires a list and nonnegative capacity")
+    free=total=scale=0;use=[]
+    for item in items:
+        if _evo_builtins.type(item) is not _evo_builtins.list or _evo_builtins.len(item)!=2:
+            raise EvoError("knapsack items must be [weight,value]")
+        w,v=item
+        _evo_int_args("knapsack",w,v)
+        if w<0 or v<0:raise EvoError("knapsack requires nonnegative weights and values")
+        if not w:free+=v
+        elif w<=capacity and v:
+            use.append((w,v));total+=w;scale=_evo_gcd(scale,w)
+    if not use:return free
+    if total<=capacity:return free+_evo_builtins.sum(v for _,v in use)
+    capacity//=scale
+    if capacity>200_000:
+        # Keep only nondominated (weight,value) states. This avoids
+        # capacity-sized allocations, but worst-case frontier is exponential.
+        frontier={0:0}
+        for w,v in use:
+            w//=scale
+            updated=frontier.copy()
+            for a,b in frontier.items():
+                c=a+w
+                if c<=capacity and b+v>updated.get(c,-1):updated[c]=b+v
+            frontier={};best=-1
+            for c,b in _evo_builtins.sorted(updated.items()):
+                if b>best:frontier[c]=b;best=b
+        return free+_evo_builtins.max(frontier.values())
+    row=[0]*(capacity+1)
+    for w,v in use:
+        w//=scale
+        for c in _evo_builtins.range(capacity,w-1,-1):
+            candidate=row[c-w]+v
+            if candidate>row[c]:row[c]=candidate
+    return free+row[-1]
 
 # First twelve prime bases suffice below 2**64 (Sorenson & Webster).
 _evo_prime_bases=(2,3,5,7,11,13,17,19,23,29,31,37)
@@ -416,6 +595,10 @@ def primes(n):
 def base(value,radix):
     _evo_int_args("base",value,radix)
     if not 2<=radix<=36:raise EvoError("base radix must be in [2,36]")
+    # Python's native binary/octal/hex conversion is linear in bit length.
+    if radix==2:return _evo_builtins.format(value,"b")
+    if radix==8:return _evo_builtins.format(value,"o")
+    if radix==16:return _evo_builtins.format(value,"x")
     if value==0:return "0"
     digits="0123456789abcdefghijklmnopqrstuvwxyz"
     negative=value<0
@@ -477,12 +660,21 @@ def dist2(a,b):
         _evo_builtins.type(b) is not _evo_builtins.list or
         _evo_builtins.len(a)!=_evo_builtins.len(b)):
         raise EvoError("dist2 requires equal-length numeric lists")
-    total=0
+    total=0;shift=0;has_float=False
     for x,y in _evo_builtins.zip(a,b):
         tx,ty=_evo_number(x),_evo_number(y)
-        delta=x-y if tx is ty is _evo_builtins.int else _evo_fraction(x)-_evo_fraction(y)
-        total+=delta*delta
-    return _evo_round_number(total)
+        if tx is ty is _evo_builtins.int:
+            term=(x-y)**2
+            total+=term<<shift if shift else term
+        else:
+            has_float=True
+            xn,xk=_evo_dyadic(x);yn,yk=_evo_dyadic(y)
+            k=_evo_builtins.max(xk,yk)
+            delta=(xn<<(k-xk))-(yn<<(k-yk))
+            k*=2
+            if k>shift:total<<=k-shift;shift=k
+            total+=delta*delta<<(shift-k)
+    return _evo_builtins.float(_evo_fraction(total,1<<shift)) if has_float else total
 
 def occurs(text,needle):
     if _evo_builtins.type(text) is not _evo_builtins.str or _evo_builtins.type(needle) is not _evo_builtins.str:
@@ -512,11 +704,46 @@ def digits(n,radix=10):
     return out
 
 def prod(values):
-    total=1
+    # Multiply bounded batches, then merge like a binary carry tree.
+    # This avoids repeatedly multiplying a huge integer by one small factor.
+    # Binary floats supply exact dyadic factors, with one final rounding.
+    batch=1;shift=0;has_float=False;zero=False
+    blocks=[];used=0
+    kind_of=_evo_builtins.type
+    integer,real=_evo_builtins.int,_evo_builtins.float
     for value in values:
-        kind=_evo_number(value)
-        total*=value if kind is _evo_builtins.int else _evo_fraction(value)
-    return _evo_round_number(total)
+        kind=kind_of(value)
+        if kind is real and _evo_isfinite(value):
+            has_float=True
+            if zero:continue
+            n,k=_evo_dyadic(value)
+            shift+=k
+        elif kind is integer:
+            if zero:continue
+            n=value
+        else:
+            raise EvoError("array operations require finite numeric scalars, not booleans")
+        if not n:
+            zero=True;blocks.clear();batch=1;shift=0
+            continue
+        batch*=n
+        used+=1
+        if used==64:
+            i=0
+            while i<_evo_builtins.len(blocks) and blocks[i] is not None:
+                batch*=blocks[i];blocks[i]=None;i+=1
+            # Cancel available powers of two before storing a block.
+            if shift and not batch&1:
+                k=_evo_builtins.min(shift,(batch&-batch).bit_length()-1)
+                batch>>=k;shift-=k
+            if i==_evo_builtins.len(blocks):blocks.append(batch)
+            else:blocks[i]=batch
+            batch=1;used=0
+    if zero:return 0.0 if has_float else 0
+    for block in blocks:
+        if block is not None:batch*=block
+    if not has_float:return batch
+    return _evo_builtins.float(_evo_fraction(batch,1<<shift)) if shift else _evo_builtins.float(batch)
 
 def scanmax(values,initial,fn):
     if not _evo_builtins.callable(fn):raise EvoError("scanmax requires a callable")
@@ -604,26 +831,57 @@ def _evo_scaled_vector(values):
     # common denominator per vector, avoiding fraction normalization per pair.
     if not _evo_builtins.any(_evo_builtins.type(x) is _evo_builtins.float for x in values):
         return values,0,False
-    pairs=[]
+    # Keep numerators and shifts in parallel lists, then scale in place.
+    # Avoid a tuple per element and a second output vector.
+    nums=[];shifts=[];shift=0
+    integer=_evo_builtins.int;kind=_evo_builtins.type
     for x in values:
-        if _evo_builtins.type(x) is _evo_builtins.float:
-            n,d=x.as_integer_ratio()
-            pairs.append((n,d.bit_length()-1))
-        else:
-            pairs.append((x,0))
-    shift=_evo_builtins.max(k for _,k in pairs)
-    return [n<<(shift-k) for n,k in pairs],shift,True
+        if kind(x) is integer:n,k=x,0
+        else:n,d=x.as_integer_ratio();k=d.bit_length()-1
+        nums.append(n);shifts.append(k)
+        if k>shift:shift=k
+    for i,k in _evo_builtins.enumerate(shifts):
+        if k!=shift:nums[i]<<=shift-k
+    return nums,shift,True
 
 def _evo_scaled_dot(a,b):
     av,ak,af=a;bv,bk,bf=b
     total=_evo_builtins.sum(_evo_builtins.map(_evo_operator_mul,av,bv))
-    if af or bf:
-        shift=ak+bk
+    return _evo_scaled_finish(total,ak+bk,af or bf)
+
+def _evo_scaled_finish(total,shift,has_float):
+    if has_float:
         return _evo_builtins.float(_evo_fraction(total,1<<shift)) if shift else _evo_builtins.float(total)
     return total
 
+def _evo_matrix_row(left,cols):
+    # Sparse row path is useful only when several column products reuse it.
+    # Compare zero on already validated, exactly scaled numeric values.
+    av,ak,af=left
+    n=_evo_builtins.len(av)
+    if n>=32 and _evo_builtins.len(cols)>=4 and av.count(0)>=n-n//8:
+        entries=[(i,x) for i,x in _evo_builtins.enumerate(av) if x]
+        return [_evo_scaled_finish(_evo_builtins.sum(x*bv[i] for i,x in entries),ak+bk,af or bf)
+                for bv,bk,bf in cols]
+    return [_evo_scaled_dot(left,col) for col in cols]
+
 def _evo_dot(a,b):
-    return _evo_scaled_dot(_evo_scaled_vector(a),_evo_scaled_vector(b))
+    # No vector is reused for this product: keep a streaming exact numerator
+    # and one common binary denominator instead of allocating scaled arrays.
+    kind=_evo_builtins.type;integer=_evo_builtins.int;real=_evo_builtins.float
+    if not (_evo_builtins.any(kind(x) is real for x in a) or
+            _evo_builtins.any(kind(y) is real for y in b)):
+        return _evo_builtins.sum(_evo_builtins.map(_evo_operator_mul,a,b))
+    total=0;shift=0
+    for x,y in _evo_builtins.zip(a,b):
+        if kind(x) is integer:xn,xk=x,0
+        else:xn,d=x.as_integer_ratio();xk=d.bit_length()-1
+        if kind(y) is integer:yn,yk=y,0
+        else:yn,d=y.as_integer_ratio();yk=d.bit_length()-1
+        k=xk+yk
+        if k>shift:total<<=k-shift;shift=k
+        total+=xn*yn<<(shift-k)
+    return _evo_scaled_finish(total,shift,True)
 
 def _evo_matmul(a,b):
     sa,sb=_evo_shape(a),_evo_shape(b)
@@ -639,8 +897,23 @@ def _evo_matmul(a,b):
     cols=[_evo_scaled_vector(col) for col in _evo_builtins.zip(*b)]
     if _evo_builtins.len(sa)==1:
         left=_evo_scaled_vector(a)
-        return [_evo_scaled_dot(left,col) for col in cols]
-    return [[_evo_scaled_dot(left,col) for col in cols] for left in _evo_builtins.map(_evo_scaled_vector,a)]
+        return _evo_matrix_row(left,cols)
+    return [_evo_matrix_row(left,cols) for left in _evo_builtins.map(_evo_scaled_vector,a)]
+
+def _evo_scalar_mul(x,y):
+    # Inputs have been checked. Native multiplication is exactly rounded
+    # for binary64 operands, including integers exactly representable in it.
+    # Fraction semantics make exact zero positive and raise on overflow.
+    integer=_evo_builtins.int;kind=_evo_builtins.type
+    xi=kind(x) is integer;yi=kind(y) is integer
+    if xi and yi:return x*y
+    if not x or not y:return 0.0
+    if (not xi or x.bit_length()<=53) and (not yi or y.bit_length()<=53):
+        z=x*y
+        if not _evo_isfinite(z):raise OverflowError("integer division result too large for a float")
+        return z
+    xn,xk=_evo_dyadic(x);yn,yk=_evo_dyadic(y)
+    return _evo_scaled_finish(xn*yn,xk+yk,True)
 
 def _evo_mul(a,b):
     sa,sb=_evo_shape(a),_evo_shape(b)
@@ -653,7 +926,7 @@ def _evo_mul(a,b):
             return [multiply(u,y) for u in x]
         if _evo_builtins.isinstance(y,_evo_builtins.list):
             return [multiply(x,v) for v in y]
-        return _evo_round_number(_evo_product(x,y))
+        return _evo_scalar_mul(x,y)
     return multiply(a,b)
 
 # Bind the builtins independently of user variables. Generators stay lazy.
@@ -684,14 +957,9 @@ def _evo_columns(columns):
         raise EvoError("CSV column names must be unique")
     return columns
 
-def _evo_csv_parse(text,sep=","):
-    sep=_evo_delimiter(sep)
-    if not _evo_builtins.isinstance(text,_evo_builtins.str):
-        raise EvoError("CSV input must be text")
+def _evo_csv_rows(reader):
     try:
-        reader=_evo_csvlib.reader(_evo_io.StringIO(text.removeprefix("\ufeff"),newline=""),delimiter=sep,strict=True)
-        headers=None
-        rows=[]
+        headers=None;rows=[]
         for values in reader:
             if not values:continue
             if headers is None:
@@ -701,14 +969,18 @@ def _evo_csv_parse(text,sep=","):
                     raise EvoError(f"CSV row ending on line {reader.line_num} has the wrong number of fields")
                 rows.append(_evo_builtins.dict(_evo_builtins.zip(headers,values)))
         return rows
-    except _evo_csvlib.Error as exc:
-        raise EvoError(f"CSV: {exc}") from exc
+    except _evo_csvlib.Error as exc:raise EvoError(f"CSV: {exc}") from exc
+
+def _evo_csv_parse(text,sep=","):
+    sep=_evo_delimiter(sep)
+    if not _evo_builtins.isinstance(text,_evo_builtins.str):raise EvoError("CSV input must be text")
+    return _evo_csv_rows(_evo_csvlib.reader(_evo_io.StringIO(text.removeprefix("\ufeff"),newline=""),delimiter=sep,strict=True))
 
 def _evo_csv_cell(value):
     kind=_evo_builtins.type(value)
+    if kind is _evo_builtins.str:return value
     if value is None:return ""
     if kind is _evo_builtins.bool:return "true" if value else "false"
-    if kind is _evo_builtins.str:return value
     if kind is _evo_builtins.int or (kind is _evo_builtins.float and _evo_isfinite(value)):
         return _evo_builtins.str(value)
     raise EvoError("CSV cells must be strings, finite numbers, booleans or null")
@@ -740,7 +1012,10 @@ class _evo_Csv:
     stringify=staticmethod(_evo_csv_stringify)
     @staticmethod
     def read(path,sep=","):
-        return _evo_csv_parse(_evo_Path(path).read_bytes().decode("utf-8"),sep)
+        sep=_evo_delimiter(sep)
+        # Keep parsed rows as before, but do not materialize the entire input.
+        with _evo_Path(path).open("r",encoding="utf-8-sig",newline="") as stream:
+            return _evo_csv_rows(_evo_csvlib.reader(stream,delimiter=sep,strict=True))
     @staticmethod
     def write(path,rows,columns=None,sep=","):
         data=_evo_csv_stringify(rows,columns,sep)
@@ -760,12 +1035,17 @@ def _evo_regex_test(text,pattern):
 class _evo_Rx:
     @staticmethod
     def scan(text,pattern):
-        return [match.group(0) for match in _evo_regex_compile(text,pattern).finditer(text)]
+        compiled=_evo_regex_compile(text,pattern)
+        # findall is a native whole-match scan only without capture groups.
+        if not compiled.groups:return compiled.findall(text)
+        return [match.group(0) for match in compiled.finditer(text)]
     @staticmethod
     def replace(text,pattern,replacement):
         if not _evo_builtins.isinstance(replacement,_evo_builtins.str):
             raise EvoError("regex replacement must be a string")
-        return _evo_regex_compile(text,pattern).sub(lambda match:replacement,text)
+        # Escape backslashes so the engine's replacement template represents
+        # the same literal text, including backreferences and control escapes.
+        return _evo_regex_compile(text,pattern).sub(_evo_builtins.str.replace(replacement,"\\","\\\\"),text)
 
 rx=_evo_Rx()
 class _evo_Module:
