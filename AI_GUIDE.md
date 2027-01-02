@@ -1,4 +1,4 @@
-# EVO 0.35 — coding-agent language guide
+# EVO 0.36 — coding-agent language guide
 
 ## Contract
 
@@ -488,6 +488,11 @@ Integer utilities reject booleans and floats. Utilities do not mutate inputs the
 - `apply(f,args)`: invoke a callable once with a list of positional arguments, including an empty list. No keywords; callback errors propagate.
 - `rotate(xs,k)`: shallow list copy or string rotated left by k; negative k rotates right. Integer k (not bool), wraps modulo length. Empty input stays empty. Strings use Unicode code points.
 - `runs(xs,(a,b)=>predicate)`: eager list of consecutive groups; every adjacent pair is tested once in order, and a falsey result starts a new group. Empty iterable gives []; elements are shared, not deep copied.
+- `spans(xs,p=bool)`: maximal truthy/predicate-matching runs as zero-based half-open [start,end) pairs; single pass, predicate once per item.
+- `diff(xs)`: adjacent current-minus-previous differences of finite int/float values (not bool); exact integers, rounded once for mixed/float pairs, overflow raises; empty/singleton -> [].
+- `windows(xs,n)`: overlapping complete windows as independent shallow lists, positive integer n; no partial windows.
+- `rle(xs)`: consecutive equal values as [first_value,count] pairs, comparing adjacent items, supports unhashable elements.
+
 - `median(xs)`: nonempty list of finite int/float values, not bool; always returns float, averaging the two middle values for even lengths. May overflow for unrepresentable floats.
 - `dist2(a,b)`: squared Euclidean distance of equal-length finite numeric lists, not bool. Empty vectors give 0. Integer-only results are exact; mixed floats use exact binary rational intermediates and round once, with possible float overflow.
 - `occurs(text,needle)`: literal nonoverlapping string substring count; empty needle gives len(text)+1. Neither argument is a regex.

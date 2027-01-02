@@ -4,7 +4,7 @@ import evo_policy
 
 def manifest():
     return {
-        "version":"0.35",
+        "version":"0.36",
         "grammar":"grammar.ebnf",
         "guide":{"default":"quick","selective":"opt-in public task-text cue selector; compact fallback","executes":False},
         "trial_ledger":{"module":"evo_bench.trials","executes":False,"model_called":False,"retry_styles":["legacy","compact","focused","escalating"]},

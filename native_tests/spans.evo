@@ -1,0 +1,10 @@
+test mask:
+    assert spans([0,1,1,0,1])==[[1,3],[4,5]]
+test temperature:
+    assert spans([72,74,55,80],t=>t>=70)==[[0,2],[3,4]]
+test empty:
+    assert spans([])==[]
+test zero:
+    assert spans([0,1,0],x=>x==0)==[[0,1],[2,3]]
+test characters:
+    assert spans("aa bb",x=>x=="a")==[[0,2]]

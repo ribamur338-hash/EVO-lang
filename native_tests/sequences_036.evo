@@ -1,0 +1,11 @@
+test differences:
+    assert diff([1,4,2])==[3,-2]
+    assert diff([1])==[]
+    throws diff([true])
+test windows:
+    assert windows([1,2,3],2)==[[1,2],[2,3]]
+    assert windows([1],2)==[]
+    throws windows([1],0)
+test encoding:
+    assert rle([1,1,2,1])==[[1,2],[2,1],[1,1]]
+    assert rle([])==[]
