@@ -83,7 +83,7 @@ class ExactAndEvidenceTests(unittest.TestCase):
         review=readiness.template(image)
         review["reviewer"]="synthetic fixture only"
         for v in review["checks"].values():v.update(passed=True,evidence="mock evidence")
-        with patch.object(readiness.shutil,"which",return_value="/fake/podman"),patch.object(readiness.os,"geteuid",return_value=1000),patch.object(readiness.sys,"platform","linux"):
+        with patch.object(readiness.shutil,"which",return_value="/fake/podman"),patch.object(readiness.os,"geteuid",return_value=1000,create=True),patch.object(readiness.sys,"platform","linux"):
             self.assertTrue(readiness.assess(image,smoke,review)["ready_for_reviewed_pilot"])
             for bad in ({**smoke,"image":"wrong"},{**smoke,"policy_sha256":"wrong"},{**smoke,"passed":1},{**smoke,"checks":{}}):
                 self.assertFalse(readiness.assess(image,bad,review)["ready_for_reviewed_pilot"])
@@ -111,7 +111,7 @@ class ExactAndEvidenceTests(unittest.TestCase):
             root=Path(d);a=root/"smoke.json";b=root/"review.json";c=root/"candidate.json";out=root/"grade.json"
             a.write_text(json.dumps(smoke));b.write_text(json.dumps(review));c.write_text('{"main.py":"def solve(x):return len(x)"}')
             args=["isolated","size","python",str(c),"--image",image,"--reviewed-isolation","--smoke-report",str(a),"--review-report",str(b),"--out",str(out)]
-            with patch.object(sys,"argv",args),patch.object(readiness.shutil,"which",return_value="/fake/podman"),patch.object(readiness.os,"geteuid",return_value=1000),patch.object(readiness.sys,"platform","linux"),patch.object(isolated,"evaluate",return_value={"passed":3,"total":3}) as grade:
+            with patch.object(sys,"argv",args),patch.object(readiness.shutil,"which",return_value="/fake/podman"),patch.object(readiness.os,"geteuid",return_value=1000,create=True),patch.object(readiness.sys,"platform","linux"),patch.object(isolated,"evaluate",return_value={"passed":3,"total":3}) as grade:
                 self.assertEqual(isolated.main(),0);grade.assert_called_once()
             self.assertEqual(json.loads(out.read_text())["readiness"],{"policy_sha256":smoke["policy_sha256"],"smoke_sha256":digest(smoke),"review_sha256":digest(review)})
 
@@ -120,7 +120,7 @@ class ExactAndEvidenceTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             root=Path(d);(root/"containers").mkdir();(root/"containers"/"mounts.conf").write_text("# empty\n")
             info={"host":{"security":{"rootless":True,"seccompEnabled":True},"cgroupVersion":"v2","cgroupControllers":["cpu","memory","pids"]}}
-            with patch.dict(isolated.os.environ,{"XDG_CONFIG_HOME":str(root)}),patch.object(isolated.shutil,"which",return_value="/fake/podman"),patch.object(isolated.sys,"platform","linux"),patch.object(isolated.os,"geteuid",return_value=1000):
+            with patch.dict(isolated.os.environ,{"XDG_CONFIG_HOME":str(root)}),patch.object(isolated.shutil,"which",return_value="/fake/podman"),patch.object(isolated.sys,"platform","linux"),patch.object(isolated.os,"geteuid",return_value=1000,create=True):
                 with patch.object(isolated,"bounded_process",side_effect=[(0,json.dumps(info).encode(),None),(0,json.dumps([{"Id":image}]).encode(),None)]):
                     self.assertEqual(isolated.preflight(image),["/fake/podman","--remote=false"])
                 for result in ((0,b"{}",None),(0,b'{"host":1,"host":2}',None),(0,b"", "output_limit")):

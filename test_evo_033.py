@@ -115,7 +115,7 @@ class HeldoutTests(unittest.TestCase):
             with patch.object(sys,"argv",args),patch.object(readiness.shutil,"which",return_value=None),patch.object(isolated,"evaluate") as launch:
                 self.assertEqual(isolated.main(),2);launch.assert_not_called()
             self.assertFalse(grade.exists())
-            with patch.object(sys,"argv",args),patch.object(readiness.shutil,"which",return_value="/fake/podman"),patch.object(readiness.os,"geteuid",return_value=1000),patch.object(readiness.sys,"platform","linux"),patch.object(isolated,"evaluate",return_value={"passed":3,"total":3}) as launch:
+            with patch.object(sys,"argv",args),patch.object(readiness.shutil,"which",return_value="/fake/podman"),patch.object(readiness.os,"geteuid",return_value=1000,create=True),patch.object(readiness.sys,"platform","linux"),patch.object(isolated,"evaluate",return_value={"passed":3,"total":3}) as launch:
                 self.assertEqual(isolated.main(),0)
                 self.assertEqual(launch.call_args.args[:2],(task,rows))
             self.assertEqual(json.loads(grade.read_text())["split"],"private_heldout_caller_supplied_not_independently_verified")
