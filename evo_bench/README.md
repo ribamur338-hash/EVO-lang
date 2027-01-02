@@ -1,4 +1,4 @@
-# EVO-Bench — public development corpus v0.35
+# EVO-Bench — public development corpus v0.36
 
 100 task prompts, 300 explicitly authored input/expected-output cases,
 100 EVO references and 100 Python references. Categories:
@@ -87,6 +87,12 @@ EVO is shorter on 79, tied on 2 and longer on 19 (o200k_base).
 The reference implementations are not guaranteed token-optimal, and this
 corpus was designed by the EVO authors. These figures are descriptive of
 the supplied sources only, not a general language ranking or model savings.
+## 0.36 sequence extensions
+
+See [EXTENSIONS_036.md](EXTENSIONS_036.md) for Astra's spans and mask
+experiment, three additional sequence operations, and typed-call measurements.
+The 100 public tasks and expected outputs remain unchanged.
+
 ## 0.35 source optimizer and text improvements
 
 See TEXT_035.md. Public corpus sources and cases are unchanged; local

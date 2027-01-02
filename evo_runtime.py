@@ -43,18 +43,26 @@ def _evo_type_check(value,expected,context):
 def _evo_typed(fn):
     # Runtime checks cover direct, indirect, imported and standalone calls.
     signature=_evo_inspect.signature(fn)
+    params=tuple(signature.parameters.values())
+    positional=_evo_builtins.all(p.kind is _evo_inspect.Parameter.POSITIONAL_OR_KEYWORD for p in params)
+    checks=tuple((i,p.name,p.annotation) for i,p in _evo_builtins.enumerate(params)
+                 if p.annotation is not _evo_inspect.Parameter.empty)
+    result_kind=signature.return_annotation
     @_evo_functools.wraps(fn)
     def checked(*args,**kwargs):
-        bound=signature.bind(*args,**kwargs)
-        bound.apply_defaults()
-        for name,value in bound.arguments.items():
-            kind=signature.parameters[name].annotation
-            if kind is not _evo_inspect.Parameter.empty:
-                _evo_type_check(value,kind,f"{fn.__name__} argument {name}")
+        if positional and not kwargs and len(args)==len(params):
+            for i,name,kind in checks:
+                _evo_type_check(args[i],kind,f"{fn.__name__} argument {name}")
+        else:
+            bound=signature.bind(*args,**kwargs)
+            bound.apply_defaults()
+            for name,value in bound.arguments.items():
+                kind=signature.parameters[name].annotation
+                if kind is not _evo_inspect.Parameter.empty:
+                    _evo_type_check(value,kind,f"{fn.__name__} argument {name}")
         result=fn(*args,**kwargs)
-        kind=signature.return_annotation
-        if kind is not _evo_inspect.Signature.empty:
-            _evo_type_check(result,kind,f"{fn.__name__} return")
+        if result_kind is not _evo_inspect.Signature.empty:
+            _evo_type_check(result,result_kind,f"{fn.__name__} return")
         return result
     return checked
 
@@ -351,6 +359,23 @@ def chunks(values,size):
     if batch:result.append(batch)
     return result
 
+def spans(values,predicate=_evo_builtins.bool):
+    """Maximal half-open runs of matching items; consume the input once."""
+    if not _evo_builtins.callable(predicate):
+        raise EvoError("spans requires a callable predicate")
+    result=[]
+    start=None
+    end=0
+    for value in values:
+        if predicate(value):
+            if start is None:start=end
+        elif start is not None:
+            result.append([start,end])
+            start=None
+        end+=1
+    if start is not None:result.append([start,end])
+    return result
+
 def partition(values,fn):
     if not _evo_builtins.callable(fn):raise EvoError("partition requires a callable")
     yes=[];no=[]
@@ -645,6 +670,53 @@ def runs(values,fn):
         else:
             result.append([value])
     return result
+
+def diff(values):
+    """Consecutive exact differences, rounded once for pairs containing floats."""
+    it=_evo_builtins.iter(values)
+    try:prev=_evo_builtins.next(it)
+    except StopIteration:return []
+    prev_kind=_evo_number(prev)
+    out=[]
+    for value in it:
+        kind=_evo_number(value)
+        if kind is prev_kind is _evo_builtins.int:
+            delta=value-prev
+        elif kind is prev_kind is _evo_builtins.float:
+            delta=value-prev
+            if not _evo_isfinite(delta):raise OverflowError("diff result overflows float")
+            if delta==0:delta=0.0
+        else:
+            delta=_evo_builtins.float(_evo_fraction(value)-_evo_fraction(prev))
+        out.append(delta)
+        prev,prev_kind=value,kind
+    return out
+
+def windows(values,n):
+    """Overlapping complete windows, independent shallow lists."""
+    _evo_int_args("windows",n)
+    if n<=0:raise EvoError("windows requires a positive size")
+    if _evo_builtins.type(values) is _evo_builtins.list:
+        return [values[i:i+n] for i in _evo_builtins.range(_evo_builtins.len(values)-n+1)]
+    buf=_evo_deque();out=[]
+    for value in values:
+        buf.append(value)
+        if _evo_builtins.len(buf)==n:
+            out.append(_evo_builtins.list(buf))
+            buf.popleft()
+    return out
+
+def rle(values):
+    """Adjacent equality runs as [first_value,count] pairs."""
+    it=_evo_builtins.iter(values)
+    try:prev=_evo_builtins.next(it)
+    except StopIteration:return []
+    out=[[prev,1]]
+    for value in it:
+        if prev==value:out[-1][1]+=1
+        else:out.append([value,1])
+        prev=value
+    return out
 
 def median(values):
     if _evo_builtins.type(values) is not _evo_builtins.list or not values:

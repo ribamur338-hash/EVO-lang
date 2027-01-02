@@ -192,3 +192,12 @@ o200k_base: 1821 -> 1599 EVO tokens; algorithm category 646 -> 439
 These are hand-authored sources, not observed model generation savings.
 Offline ledger validates externally supplied evidence and marks synthetic plans;
 actual model access, independent held-out evidence and isolation remain pending.
+## Adopted utility: spans (0.36)
+
+`spans(xs,p=bool)` returns maximal consecutive matching intervals as
+[start,end) pairs with zero-based offsets. An empty input returns [].
+The predicate is called once per item from left to right. Errors propagate.
+Works on finite iterables. O(n) item visits, O(k) result space for k runs.
+Use `runs` when the values themselves are needed and `maxrun` for a length.
+Adopted in the data profile in 0.36; existing user definitions can shadow it.
+No grammar change. See evo_bench/EXTENSIONS_036.md.

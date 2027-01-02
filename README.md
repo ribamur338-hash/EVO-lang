@@ -1,6 +1,6 @@
 # EVO — experimental AI-first programming language
 
-**Milestone 0.35 (optimizer work reuse and efficient text IO).**
+**Milestone 0.36 (sequence kernels and typed-call fast path).**
 
 EVO is designed to minimize end-to-end software development time for language models, not merely source length. The language changes in response to token counts, executable correctness, generation reliability and runtime measurements.
 
@@ -23,6 +23,19 @@ Extract this archive, then open a terminal in its root:
 The last command needs `tiktoken` (install using `python -m pip install tiktoken`). It creates `evo_full_program_results.json`. Without it, `python benchmark.py` measures characters, output equality and local runtime instead.
 
 **Trust boundary:** EVO executes transpiled Python in the current process or as a standalone Python file. It is not a secure sandbox. Run only trusted source code. Generated programs have ordinary user-level filesystem privileges.
+
+## Changes in 0.36
+
+- Astra's single-pass `spans(xs,predicate)` finds maximal matching half-open
+  intervals without retaining intermediate indices. Default predicate: truth.
+- `diff(xs)`, `windows(xs,n)`, and `rle(xs)` implement adjacent differences,
+  complete overlapping windows, and consecutive equality counts.
+- Typed functions with fully supplied positional arguments avoid repeated
+  signature binding; the ordinary path retains binding/default/error behavior.
+- Optional bounded mask transport experiment selects index, endpoint or bit
+  representations by two actual local tokenizers. It is not language syntax.
+- See `evo_bench/EXTENSIONS_036.md` for correctness, token comparisons,
+  limitations and Astra's contribution. No production model trials.
 
 ## Changes in 0.35
 
